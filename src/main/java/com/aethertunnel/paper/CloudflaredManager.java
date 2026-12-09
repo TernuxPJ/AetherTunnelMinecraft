@@ -1,4 +1,4 @@
-package com.vlessws.paper;
+package com.aethertunnel.paper;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -18,7 +18,7 @@ public class CloudflaredManager {
     private static final Pattern TUNNEL_URL_PATTERN = Pattern.compile("https://[a-zA-Z0-9-]+\\.trycloudflare\\.com");
     private static final String DOWNLOAD_BASE = "https://github.com/cloudflare/cloudflared/releases/latest/download/";
 
-    private final VlessWsPlugin plugin;
+    private final AetherTunnelPlugin plugin;
 
     private volatile Process process;
     private volatile Thread runnerThread;
@@ -27,7 +27,7 @@ public class CloudflaredManager {
     private volatile String statusMessage = "Idle";
     private volatile boolean stopping = false;
 
-    public CloudflaredManager(VlessWsPlugin plugin) {
+    public CloudflaredManager(AetherTunnelPlugin plugin) {
         this.plugin = plugin;
     }
 
@@ -41,7 +41,7 @@ public class CloudflaredManager {
             public void run() {
                 runTunnelLoop(localPort);
             }
-        }, "VlessWS-Cloudflared");
+        }, "AetherTunnel-Cloudflared");
         launcher.setDaemon(true);
         this.runnerThread = launcher;
         launcher.start();
@@ -267,7 +267,7 @@ public class CloudflaredManager {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(60000);
-            conn.setRequestProperty("User-Agent", "VlessWS-Paper/1.0");
+            conn.setRequestProperty("User-Agent", "AetherTunnel/1.0");
             int status = conn.getResponseCode();
             if (status == HttpURLConnection.HTTP_MOVED_TEMP
                     || status == HttpURLConnection.HTTP_MOVED_PERM

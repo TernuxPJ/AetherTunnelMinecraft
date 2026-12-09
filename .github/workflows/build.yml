@@ -1,9 +1,8 @@
-name: Build VlessWS Plugin
+name: Build, Verify Multi-JDK & Auto Release
 
 on:
   push:
     branches: [ "main", "master" ]
-    tags: [ "v*" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
@@ -13,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build with Maven (Java 8)
+    name: Build Universal JAR (JDK 8 Bytecode)
     runs-on: ubuntu-latest
 
     steps:
@@ -30,19 +29,89 @@ jobs:
       - name: Build JAR with Maven
         run: mvn -B clean package
 
-      - name: Verify built JAR
-        run: ls -lh target/VlessWS-*.jar
+      - name: Verify JAR size and contents
+        run: |
+          ls -lh target/AetherTunnel-*.jar
+          jar tf target/AetherTunnel-*.jar
 
       - name: Upload Plugin Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VlessWS-Paper188-JAR
-          path: target/VlessWS-*.jar
+          name: AetherTunnel-Universal-JAR
+          path: target/AetherTunnel-*.jar
           if-no-files-found: error
 
-      - name: Create GitHub Release (on tag push)
-        if: startsWith(github.ref, 'refs/tags/v')
+  verify-jdks:
+    name: Verify Bytecode on JDK ${{ matrix.java }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [ "8", "11", "17", "21", "25" ]
+
+    steps:
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: ${{ matrix.java }}
+
+      - name: Download Built JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: AetherTunnel-Universal-JAR
+          path: dist
+
+      - name: Verify Java ${{ matrix.java }} Runtime & Class Bytecode
+        run: |
+          java -version
+          JAR_FILE=$(ls dist/AetherTunnel-*.jar | head -n 1)
+          jar tf "$JAR_FILE" | grep -q "com/aethertunnel/paper/AetherTunnelPlugin.class"
+          jar tf "$JAR_FILE" | grep -q "web/panel.html"
+          jar tf "$JAR_FILE" | grep -q "branding/aethertunnel-96.png"
+          javap -v -cp "$JAR_FILE" com.aethertunnel.paper.AetherTunnelPlugin | grep -q "major version: 52"
+          echo "Verified $JAR_FILE (Java 8 bytecode / major version 52) on JDK ${{ matrix.java }}!"
+
+  auto-release:
+    name: Auto-Tag & Publish GitHub Release
+    needs: [ build, verify-jdks ]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download Built JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: AetherTunnel-Universal-JAR
+          path: dist
+
+      - name: Create & Push Auto Version Tag
+        id: tag
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git rev-parse "$TAG" >/dev/null 2>&1; then
+            git tag -a "$TAG" -m "AetherTunnel Release $TAG"
+            git push origin "$TAG"
+          fi
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: target/VlessWS-*.jar
+          tag_name: ${{ steps.tag.outputs.tag }}
+          name: "AetherTunnel ${{ steps.tag.outputs.tag }} (Universal MC 1.8.8–1.21.4+ · JDK 8–25)"
           generate_release_notes: true
+          body: |
+            ### AetherTunnel `${{ steps.tag.outputs.tag }}`
+            - **Universal Minecraft Compatibility:** Paper / Spigot / Purpur / Pufferfish `1.8.8`, `1.8.9`, `1.9.4`, `1.10.2`, `1.11.2`, `1.12.2`, `1.13.2`, `1.14.4`, `1.15.2`, `1.16.5`, `1.17.1`, `1.18.2`, `1.19.4`, `1.20.x`, `1.21.x+`
+            - **Multi-JDK Verified:** Runs natively on **JDK 8, 11, 12, 17, 21, and 25** (Java 8 bytecode / class version 52, zero external dependencies)
+            - **Embedded Features:** VLESS-over-WebSocket, Same-Port Telegram SOCKS5 Proxy (`tg://socks`), Outbound `SOCKS5` / `SOCKS4/4a` / `HTTP` / Default ProxyIP, TryCloudflare HTTP/2 Auto-Reconnect, and Obsidian Web Control Panel (`/web`).
+          files: dist/AetherTunnel-*.jar

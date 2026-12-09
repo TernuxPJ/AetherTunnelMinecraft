@@ -3,22 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VlessWS — Obsidian Control Panel</title>
+  <title>AetherTunnel — Obsidian Control Panel</title>
   <link rel="icon" type="image/png" href="/icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #08080A;
-      --surface: #0F1117;
-      --surface-2: #151822;
-      --surface-3: #1B2030;
+      --surface: #0E1015;
+      --surface-2: #141720;
+      --surface-3: #1A1F2B;
       --border: rgba(255, 255, 255, 0.08);
       --border-strong: rgba(255, 255, 255, 0.14);
       --text: #F4F6FB;
-      --text-dim: #9CA3B8;
-      --text-muted: #677088;
+      --text-dim: #9DA5BA;
+      --text-muted: #666F85;
       --primary: #2F6BFF;
       --primary-hover: #3F78FF;
       --primary-soft: rgba(47, 107, 255, 0.14);
@@ -37,7 +37,8 @@
       --radius-lg: 14px;
       --radius-md: 10px;
       --radius-sm: 8px;
-      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
@@ -46,13 +47,14 @@
     body {
       color: var(--text);
       font-family: var(--font-sans);
-      font-size: 14px;
+      font-size: 13.5px;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
       overflow-x: hidden;
     }
 
-    /* Fixed Obsidian Header */
+    /* Fixed Header */
     .topbar {
       position: fixed;
       top: 0;
@@ -75,12 +77,12 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 12px;
       min-width: 0;
     }
     .brand-icon {
@@ -94,7 +96,8 @@
     }
     .brand-meta { min-width: 0; }
     .brand-title {
-      font-size: 15.5px;
+      font-family: var(--font-display);
+      font-size: 16px;
       font-weight: 800;
       letter-spacing: -0.02em;
       display: flex;
@@ -127,7 +130,7 @@
       flex-shrink: 0;
     }
 
-    /* Fixed Obsidian Footer */
+    /* Fixed Footer */
     .footer {
       position: fixed;
       bottom: 0;
@@ -162,7 +165,7 @@
       font-size: 11px;
     }
 
-    /* Scrollable Main Container padded cleanly between Fixed Header & Footer */
+    /* Main Scrollable Canvas */
     .container {
       width: 100%;
       max-width: 1120px;
@@ -171,12 +174,13 @@
     }
     .hide { display: none !important; }
 
-    /* Status Pill */
+    /* Live Status Pill */
     .live-pill {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 5px 11px;
+      height: 32px;
+      padding: 0 11px;
       border-radius: 999px;
       font-family: var(--font-mono);
       font-size: 11px;
@@ -197,31 +201,24 @@
       background: var(--amber-soft);
       color: #FBBF24;
     }
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: currentColor;
-    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
     .live-pill.ok .dot { animation: pulse 2s infinite; }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
-    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
-    /* Buttons */
+    /* Unified Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      padding: 9px 14px;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong);
       background: var(--surface-2);
       color: var(--text);
       font-family: var(--font-sans);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
       text-decoration: none;
@@ -230,7 +227,7 @@
     }
     .btn:hover { background: var(--surface-3); border-color: rgba(255, 255, 255, 0.22); }
     .btn:active { transform: translateY(1px); }
-    .btn-sm { padding: 6px 11px; font-size: 12px; }
+    .btn-sm { height: 32px; padding: 0 11px; font-size: 12px; }
     .btn-primary { background: var(--primary); border-color: var(--primary); color: #FFFFFF; }
     .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
     .btn-green { background: var(--green); border-color: var(--green); color: #FFFFFF; }
@@ -241,10 +238,11 @@
     .btn-amber:hover { background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.55); }
     .btn-danger { background: var(--red-soft); border-color: rgba(239, 68, 68, 0.35); color: #F87171; }
     .btn-danger:hover { background: rgba(239, 68, 68, 0.22); border-color: rgba(239, 68, 68, 0.55); }
+    .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
 
     /* Auth Gate */
     .auth-wrap {
-      max-width: 440px;
+      max-width: 430px;
       margin: 48px auto;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -259,26 +257,36 @@
       border: 1px solid var(--border-strong);
       margin-bottom: 14px;
     }
-    .auth-wrap h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .auth-wrap h1 { font-family: var(--font-display); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
     .auth-wrap p { font-size: 13px; color: var(--text-dim); margin-bottom: 20px; }
     .auth-form { display: flex; flex-direction: column; gap: 10px; text-align: left; }
 
     /* Inputs */
+    .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .field-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
     .input, .textarea {
       width: 100%;
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius-sm);
-      padding: 9px 12px;
+      padding: 0 12px;
+      height: 36px;
       font-family: var(--font-mono);
-      font-size: 12.5px;
+      font-size: 12px;
       outline: none;
       transition: border-color 0.15s ease;
     }
     .input:focus, .textarea:focus { border-color: var(--primary); }
     .textarea {
-      height: 78px;
+      height: 76px;
+      padding: 9px 12px;
       resize: none;
       line-height: 1.5;
       word-break: break-all;
@@ -296,7 +304,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
       padding: 15px 16px;
-      min-height: 98px;
+      min-height: 96px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -304,7 +312,7 @@
       min-width: 0;
     }
     .kpi-label {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.06em;
@@ -312,7 +320,7 @@
     }
     .kpi-value {
       font-family: var(--font-mono);
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
       color: var(--text);
       overflow: hidden;
@@ -324,7 +332,7 @@
     .kpi-value a { color: #4ADE80; text-decoration: none; }
     .kpi-value a:hover { text-decoration: underline; }
     .kpi-sub {
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--text-dim);
       font-family: var(--font-mono);
       overflow: hidden;
@@ -349,9 +357,10 @@
       flex-wrap: wrap;
     }
     .card-title {
-      font-size: 15px;
+      font-family: var(--font-display);
+      font-size: 15.5px;
       font-weight: 700;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -362,7 +371,7 @@
       margin-top: 2px;
     }
 
-    /* URI Grid */
+    /* URI Boxes */
     .uri-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -386,7 +395,9 @@
       justify-content: space-between;
       gap: 8px;
     }
-    .uri-label { font-size: 13px; font-weight: 700; }
+    .uri-label { font-family: var(--font-display); font-size: 13px; font-weight: 700; }
+
+    /* Badges */
     .badge {
       font-family: var(--font-mono);
       font-size: 10px;
@@ -401,6 +412,7 @@
     .badge.blue { border-color: rgba(47, 107, 255, 0.4); background: var(--primary-soft); color: #6EA0FF; }
     .badge.green { border-color: rgba(34, 197, 94, 0.35); background: var(--green-soft); color: #4ADE80; }
     .badge.tg { border-color: rgba(42, 171, 238, 0.4); background: var(--tg-soft); color: #56C5FF; }
+    .badge.amber { border-color: rgba(245, 158, 11, 0.4); background: var(--amber-soft); color: #FBBF24; }
     .badge.red { border-color: rgba(239, 68, 68, 0.35); background: var(--red-soft); color: #F87171; }
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
@@ -423,6 +435,7 @@
     .param-item:hover { border-color: var(--primary); }
     .param-k {
       font-size: 10px;
+      font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--text-muted);
@@ -437,72 +450,52 @@
       white-space: nowrap;
     }
 
-    /* Telegram Edit Row */
-    .tg-form {
-      margin-top: 12px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
-      gap: 8px;
-      align-items: center;
-    }
-
-    /* ProxyIP Preset Grid */
-    .preset-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 9px;
+    /* Protocol Tabs & Outbound Builder */
+    .proto-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
       margin-bottom: 14px;
-    }
-    .preset-card {
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      padding: 5px;
+    }
+    .proto-tab {
+      flex: 1;
+      min-width: 110px;
+      height: 34px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-dim);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .proto-tab:hover { color: var(--text); background: var(--surface-2); }
+    .proto-tab.active {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .proxy-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.2fr 1.2fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .proxy-footer {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
-      text-align: left;
-      color: var(--text);
-      min-width: 0;
-    }
-    .preset-card:hover { border-color: rgba(47, 107, 255, 0.5); background: var(--surface-2); }
-    .preset-card.active { border-color: var(--green-bright); background: var(--green-soft); }
-    .preset-host {
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      font-weight: 500;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .preset-region {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 6px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--cyan);
-      flex-shrink: 0;
-    }
-    .preset-card.active .preset-region {
-      background: rgba(34, 197, 94, 0.2);
-      border-color: rgba(34, 197, 94, 0.4);
-      color: #4ADE80;
-    }
-
-    /* Proxy Controls */
-    .proxy-controls {
-      display: flex;
       gap: 10px;
       flex-wrap: wrap;
-      align-items: center;
     }
-    .proxy-controls .input { flex: 2; min-width: 220px; }
+
     .segmented {
       display: inline-flex;
       background: var(--bg);
@@ -518,12 +511,22 @@
       font-family: var(--font-sans);
       font-size: 12px;
       font-weight: 600;
-      padding: 6px 12px;
+      height: 28px;
+      padding: 0 12px;
       border-radius: 6px;
       cursor: pointer;
       transition: background 0.15s ease, color 0.15s ease;
     }
     .seg-btn.active { background: var(--primary); color: #FFFFFF; }
+
+    /* Telegram Edit Row */
+    .tg-form {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+      gap: 8px;
+      align-items: end;
+    }
 
     /* Callout */
     .callout {
@@ -533,10 +536,12 @@
       border-left: 3px solid var(--primary);
       border-radius: var(--radius-sm);
       padding: 10px 13px;
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--text-dim);
+      line-height: 1.55;
     }
     .callout strong { color: var(--text); }
+    .callout code { font-family: var(--font-mono); color: var(--cyan); font-size: 11.5px; }
 
     /* Error Banner */
     .err-banner {
@@ -570,12 +575,12 @@
       padding: 22px;
       text-align: center;
     }
-    .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .modal h3 { font-family: var(--font-display); font-size: 16px; font-weight: 700; margin-bottom: 4px; }
     .modal p { font-size: 12px; color: var(--text-dim); margin-bottom: 16px; }
     .qr-frame { display: inline-block; background: #FFFFFF; padding: 12px; border-radius: 12px; margin-bottom: 16px; }
     .qr-frame img { display: block; width: 220px; height: 220px; }
 
-    /* Toast positioned cleanly above Fixed Footer */
+    /* Toast */
     .toast {
       position: fixed;
       right: 20px;
@@ -597,23 +602,19 @@
     .toast.show { opacity: 1; transform: translateY(0); }
     .toast.err { border-left-color: var(--red); }
 
-    /* Responsive Breakpoints */
+    /* Responsive */
     @media (max-width: 900px) {
-      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .params-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-grid, .params-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .proxy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .tg-form { grid-template-columns: 1fr 1fr; }
     }
     @media (max-width: 720px) {
       :root { --header-h: 60px; }
-      .brand-sub { display: none; }
+      .brand-sub, #btnAuto, #btnLogout, .footer-right { display: none; }
       .uri-grid { grid-template-columns: 1fr; }
-      #btnAuto, #btnLogout { display: none; }
-      .footer-right { display: none; }
     }
-    @media (max-width: 500px) {
-      .kpi-grid, .preset-grid { grid-template-columns: 1fr; }
-      .tg-form { grid-template-columns: 1fr; }
+    @media (max-width: 520px) {
+      .kpi-grid, .proxy-grid, .tg-form { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -622,10 +623,10 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <img class="brand-icon" src="/icon.png" alt="VlessWS" onerror="this.style.display='none'" />
+        <img class="brand-icon" src="/icon.png" alt="AetherTunnel" onerror="this.style.display='none'" />
         <div class="brand-meta">
-          <div class="brand-title">VlessWS <span class="brand-tag">PAPER 1.8.8</span></div>
-          <div class="brand-sub">Obsidian Control Panel · VLESS-WS · Telegram Proxy · CMLiussss</div>
+          <div class="brand-title">AetherTunnel <span id="verBadge" class="brand-tag">MC 1.8–1.21+ · UNIVERSAL</span></div>
+          <div class="brand-sub">Obsidian Control Panel · VLESS-WS · Telegram Proxy · SOCKS5/4/HTTP</div>
         </div>
       </div>
       <div class="topbar-actions">
@@ -642,8 +643,8 @@
   <main class="container">
     <!-- Auth Gate -->
     <section id="authBox" class="auth-wrap hide">
-      <img src="/icon.png" alt="VlessWS" onerror="this.style.display='none'" />
-      <h1>Unlock VlessWS Panel</h1>
+      <img src="/icon.png" alt="AetherTunnel" onerror="this.style.display='none'" />
+      <h1>Unlock AetherTunnel Panel</h1>
       <p>Enter your plugin UUID from <code>config.yml</code> or run <code>/web</code> in-game to open with auto-login.</p>
       <div class="auth-form">
         <input id="keyInput" class="input" type="password" placeholder="e.g. 5844aa09-4391-4ad5-a2e7-35a1eba9299a" onkeydown="if(event.key==='Enter')unlock()" />
@@ -672,9 +673,9 @@
           <div class="kpi-sub" id="sCfSub">HTTP/2 Quick Tunnel</div>
         </div>
         <div class="kpi">
-          <div class="kpi-label">Active ProxyIP / Outbound</div>
+          <div class="kpi-label">Active Outbound</div>
           <div class="kpi-value" id="sProxy">-</div>
-          <div class="kpi-sub" id="sProxySub">Routing mode</div>
+          <div class="kpi-sub" id="sProxySub">Direct routing</div>
         </div>
       </section>
 
@@ -683,7 +684,7 @@
         <div class="card-header">
           <div>
             <div class="card-title">VLESS Configurations &amp; Subscription</div>
-            <div class="card-desc">Import directly into v2rayNG, v2rayN, Nekobox, Hiddify, or Shadowrocket.</div>
+            <div class="card-desc">Import into v2rayNG, v2rayN, Nekobox, Hiddify, or Shadowrocket.</div>
           </div>
           <button class="btn btn-sm" onclick="copyText(window._subUrl, 'Subscription URL copied!')">Copy Subscription URL</button>
         </div>
@@ -734,12 +735,64 @@
         </div>
       </section>
 
+      <!-- Outbound Proxy & ProxyIP Manager -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Outbound Proxy &amp; ProxyIP Manager <span id="outboundTypeBadge" class="badge blue">PROXYIP</span></div>
+            <div class="card-desc">Use the single default ProxyIP, enter a custom ProxyIP, or set a real SOCKS5 / SOCKS4 / HTTP outbound proxy.</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-sm" onclick="applyDefaultProxyIp()">Default ProxyIP</button>
+            <button class="btn btn-sm btn-danger" onclick="disableProxy()">Direct Only</button>
+          </div>
+        </div>
+
+        <div class="proto-tabs" role="tablist">
+          <button id="tabProxyIp" class="proto-tab active" type="button" onclick="selectProto('proxyip')">ProxyIP (CF)</button>
+          <button id="tabSocks5" class="proto-tab" type="button" onclick="selectProto('socks5')">SOCKS5</button>
+          <button id="tabSocks4" class="proto-tab" type="button" onclick="selectProto('socks4')">SOCKS4 / 4a</button>
+          <button id="tabHttp" class="proto-tab" type="button" onclick="selectProto('http')">HTTP Proxy</button>
+        </div>
+
+        <div class="proxy-grid">
+          <div class="field">
+            <label class="field-label" for="pxHost">Host / IP</label>
+            <input id="pxHost" class="input" placeholder="ProxyIP.CMLiussss.net" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="pxPort">Port</label>
+            <input id="pxPort" class="input" placeholder="443" />
+          </div>
+          <div class="field" id="pxUserWrap">
+            <label class="field-label" for="pxUser">Username (Optional)</label>
+            <input id="pxUser" class="input" placeholder="username" />
+          </div>
+          <div class="field" id="pxPassWrap">
+            <label class="field-label" for="pxPass">Password (Optional)</label>
+            <input id="pxPass" class="input" type="password" placeholder="password" />
+          </div>
+        </div>
+
+        <div class="proxy-footer">
+          <div class="segmented" role="group" aria-label="Routing Mode">
+            <button id="segFallback" class="seg-btn active" type="button" onclick="setMode('fallback')">fallback (Direct &rarr; Proxy)</button>
+            <button id="segAlways" class="seg-btn" type="button" onclick="setMode('always')">always (Proxy &rarr; Direct)</button>
+          </div>
+          <button class="btn btn-primary" onclick="saveProxy()">Apply Outbound Settings</button>
+        </div>
+
+        <div class="callout">
+          <strong>Zero TLS SAN Errors:</strong> Raw <code>ProxyIP</code> entries safely dial direct first and fall back to ProxyIP on failure (preventing Fastly/non-CF certificate mismatch errors). Choose <strong>SOCKS5</strong>, <strong>SOCKS4</strong>, or <strong>HTTP</strong> with <strong>always</strong> to route 100% of traffic through a custom exit country.
+        </div>
+      </section>
+
       <!-- Telegram Proxy Card -->
       <section class="card">
         <div class="card-header">
           <div>
             <div class="card-title">Telegram Proxy (SOCKS5 · Same-Port) <span id="tgBadge" class="badge tg">ENABLED</span></div>
-            <div class="card-desc">Authenticated RFC 1929 SOCKS5 proxy multiplexed on your Minecraft port — one-click connect in Telegram Android, iOS &amp; Desktop.</div>
+            <div class="card-desc">Authenticated RFC 1929 SOCKS5 proxy multiplexed on your Minecraft port — works on Telegram Android, iOS &amp; Desktop.</div>
           </div>
           <button id="btnTgToggle" class="btn btn-sm" onclick="toggleTelegram()">Disable</button>
         </div>
@@ -749,7 +802,7 @@
             <span class="uri-label">One-Click Telegram Proxy Link</span>
             <span class="badge tg">SOCKS5 AUTH · ZERO EXTRA PORT</span>
           </div>
-          <textarea id="tgUri" class="textarea" style="height:56px" readonly></textarea>
+          <textarea id="tgUri" class="textarea" style="height:54px" readonly></textarea>
           <div class="btn-row">
             <a id="tgOpenBtn" class="btn btn-tg btn-sm" href="#">Open in Telegram</a>
             <button class="btn btn-primary btn-sm" onclick="copyText(window._data && window._data.tgHttpsLink, 't.me/socks link copied!')">Copy t.me Link</button>
@@ -778,36 +831,16 @@
         </div>
 
         <div class="tg-form">
-          <input id="tgUserInput" class="input" placeholder="Telegram proxy username" />
-          <input id="tgPassInput" class="input" placeholder="Telegram proxy password" />
-          <button class="btn btn-sm" type="button" onclick="randomizeTgPass()">Random Pass</button>
-          <button class="btn btn-primary btn-sm" type="button" onclick="saveTelegram()">Save Credentials</button>
-        </div>
-      </section>
-
-      <!-- CMLiussss ProxyIP & Outbound Proxy Manager -->
-      <section class="card">
-        <div class="card-header">
-          <div>
-            <div class="card-title">CMLiussss ProxyIP &amp; Outbound Proxy Manager</div>
-            <div class="card-desc">Click any CMLiussss preset, or enter a custom <code>host:port</code>, <code>socks5://[user:pass@]host:port</code>, or <code>http://[user:pass@]host:port</code>.</div>
+          <div class="field">
+            <label class="field-label" for="tgUserInput">Username</label>
+            <input id="tgUserInput" class="input" placeholder="vlessws" />
           </div>
-          <button class="btn btn-sm btn-danger" onclick="disableProxy()">Disable ProxyIP</button>
-        </div>
-
-        <div id="presets" class="preset-grid"></div>
-
-        <div class="proxy-controls">
-          <input id="proxyInput" class="input" placeholder="ProxyIP.US.CMLiussss.net:443 or socks5://user:pass@host:port or http://host:port" />
-          <div class="segmented" role="group" aria-label="ProxyIP Mode">
-            <button id="segFallback" class="seg-btn active" type="button" onclick="setMode('fallback')">fallback (Recommended)</button>
-            <button id="segAlways" class="seg-btn" type="button" onclick="setMode('always')">always (Proxy &rarr; Direct)</button>
+          <div class="field">
+            <label class="field-label" for="tgPassInput">Password</label>
+            <input id="tgPassInput" class="input" placeholder="password" />
           </div>
-          <button class="btn btn-primary" onclick="saveProxy()">Apply ProxyIP</button>
-        </div>
-
-        <div class="callout">
-          <strong>Routing Tip:</strong> <strong>always</strong> mode uses transparent first-byte replay fallback so non-Cloudflare ping tests (<code>gstatic.com</code>) never return <code>-1</code>. For a true full-country exit IP (all websites &amp; IP checkers), enter a real <code>socks5://</code> or <code>http://</code> outbound proxy and select <strong>always</strong>.
+          <button class="btn" type="button" onclick="randomizeTgPass()">Random Pass</button>
+          <button class="btn btn-primary" type="button" onclick="saveTelegram()">Save Credentials</button>
         </div>
       </section>
     </div>
@@ -816,8 +849,8 @@
   <!-- Fixed Footer -->
   <footer class="footer">
     <div class="footer-inner">
-      <div>VlessWS · PaperSpigot 1.8.8 Embedded VLESS-WS + Telegram SOCKS5 Proxy</div>
-      <div class="footer-right">Endpoints: <code>/ws</code> · <code>/panel</code> · <code>/sub</code> · <code>/api/status</code> · <code>tg://socks</code></div>
+      <div>AetherTunnel · Universal Minecraft 1.8.8–1.21.4+ (JDK 8–25) · VLESS-WS + Telegram Proxy</div>
+      <div class="footer-right">Endpoints: <code>/ws</code> · <code>/panel</code> · <code>/sub</code> · <code>tg://socks</code></div>
     </div>
   </footer>
 
@@ -840,8 +873,10 @@
   <div id="toast" class="toast"></div>
 
   <script>
+    const DEFAULT_PROXY_IP = 'ProxyIP.CMLiussss.net:443';
     let authKey = new URLSearchParams(location.search).get('key') || localStorage.getItem('vless_key') || '';
     let selectedMode = 'fallback';
+    let selectedProto = 'proxyip';
     let autoRefresh = true;
     let toastTimer = null;
 
@@ -859,17 +894,69 @@
       document.getElementById('segAlways').classList.toggle('active', selectedMode === 'always');
     }
 
-    function getRegionTag(host) {
-      const h = (host || '').toUpperCase();
-      if (h.includes('.US.')) return 'US';
-      if (h.includes('.SG.')) return 'SG';
-      if (h.includes('.JP.')) return 'JP';
-      if (h.includes('.HK.')) return 'HK';
-      if (h.includes('.DE.')) return 'DE';
-      if (h.includes('.GB.')) return 'GB';
-      if (h.includes('.KR.')) return 'KR';
-      if (h.includes('.ORACLE.')) return 'ORACLE';
-      return 'GLOBAL';
+    function selectProto(proto) {
+      selectedProto = proto;
+      document.getElementById('tabProxyIp').classList.toggle('active', proto === 'proxyip');
+      document.getElementById('tabSocks5').classList.toggle('active', proto === 'socks5');
+      document.getElementById('tabSocks4').classList.toggle('active', proto === 'socks4');
+      document.getElementById('tabHttp').classList.toggle('active', proto === 'http');
+
+      const showUser = (proto === 'socks5' || proto === 'socks4' || proto === 'http');
+      const showPass = (proto === 'socks5' || proto === 'http');
+      document.getElementById('pxUserWrap').style.opacity = showUser ? '1' : '0.4';
+      document.getElementById('pxUser').disabled = !showUser;
+      document.getElementById('pxPassWrap').style.opacity = showPass ? '1' : '0.4';
+      document.getElementById('pxPass').disabled = !showPass;
+
+      const portEl = document.getElementById('pxPort');
+      if (!portEl.value) {
+        portEl.placeholder = proto === 'proxyip' ? '443' : (proto === 'http' ? '8080' : '1080');
+      }
+    }
+
+    function parseOutboundString(raw) {
+      const s = (raw || '').trim();
+      if (!s) return { proto: 'proxyip', host: '', port: '', user: '', pass: '', label: 'DIRECT' };
+      let proto = 'proxyip', rest = s, defaultPort = '443', label = 'CF PROXYIP';
+      const lower = s.toLowerCase();
+      if (lower.startsWith('socks5://')) { proto = 'socks5'; rest = s.slice(9); defaultPort = '1080'; label = 'SOCKS5'; }
+      else if (lower.startsWith('socks4a://')) { proto = 'socks4'; rest = s.slice(10); defaultPort = '1080'; label = 'SOCKS4A'; }
+      else if (lower.startsWith('socks4://')) { proto = 'socks4'; rest = s.slice(9); defaultPort = '1080'; label = 'SOCKS4'; }
+      else if (lower.startsWith('http://')) { proto = 'http'; rest = s.slice(7); defaultPort = '8080'; label = 'HTTP PROXY'; }
+
+      let user = '', pass = '';
+      const at = rest.lastIndexOf('@');
+      if (at >= 0) {
+        const creds = rest.slice(0, at);
+        rest = rest.slice(at + 1);
+        const c = creds.indexOf(':');
+        if (c >= 0) { user = creds.slice(0, c); pass = creds.slice(c + 1); }
+        else { user = creds; }
+      }
+      let host = rest, port = defaultPort;
+      const lastColon = rest.lastIndexOf(':');
+      if (lastColon > 0 && rest.indexOf(':') === lastColon) {
+        host = rest.slice(0, lastColon);
+        port = rest.slice(lastColon + 1);
+      }
+      return { proto, host, port, user, pass, label };
+    }
+
+    function buildOutboundString() {
+      const host = document.getElementById('pxHost').value.trim();
+      if (!host) return '';
+      const defaultPort = selectedProto === 'proxyip' ? '443' : (selectedProto === 'http' ? '8080' : '1080');
+      const port = document.getElementById('pxPort').value.trim() || defaultPort;
+      const user = document.getElementById('pxUser').value.trim();
+      const pass = document.getElementById('pxPass').value.trim();
+      if (selectedProto === 'proxyip') {
+        return host + ':' + port;
+      }
+      let auth = '';
+      if (user) {
+        auth = (selectedProto === 'socks4' || !pass) ? (user + '@') : (user + ':' + pass + '@');
+      }
+      return selectedProto + '://' + auth + host + ':' + port;
     }
 
     function setAuthedUI(authed) {
@@ -900,6 +987,11 @@
       autoRefresh = !autoRefresh;
       document.getElementById('btnAuto').textContent = autoRefresh ? 'Auto: ON' : 'Auto: OFF';
       showToast(autoRefresh ? 'Auto-refresh enabled (15s)' : 'Auto-refresh paused');
+    }
+
+    function isEditingOutbound() {
+      const active = document.activeElement;
+      return active && ['pxHost', 'pxPort', 'pxUser', 'pxPass'].includes(active.id);
     }
 
     async function refresh(manual) {
@@ -936,6 +1028,7 @@
         }
 
         document.getElementById('sMode').textContent = d.mode + ' :' + d.port;
+        if (d.mcVersion && d.javaVersion) { document.getElementById('verBadge').textContent = 'MC ' + d.mcVersion.split('-')[0] + ' · JDK ' + d.javaVersion.split('.')[0]; }
         document.getElementById('sPath').textContent = 'WS Path: ' + d.path;
         document.getElementById('sConn').textContent = d.connections;
 
@@ -948,8 +1041,13 @@
           document.getElementById('sCfSub').textContent = 'Auto-reconnect active';
         }
 
-        document.getElementById('sProxy').textContent = d.proxyip || 'Disabled';
-        document.getElementById('sProxySub').textContent = d.proxyip ? ('Mode: ' + d.proxyipMode) : 'Direct routing only';
+        const parsed = parseOutboundString(d.proxyip);
+        document.getElementById('sProxy').textContent = parsed.host ? (parsed.host + ':' + parsed.port) : 'Direct Only';
+        document.getElementById('sProxySub').textContent = parsed.host ? (parsed.label + ' · ' + d.proxyipMode) : 'No proxy configured';
+
+        const obBadge = document.getElementById('outboundTypeBadge');
+        obBadge.textContent = parsed.label;
+        obBadge.className = 'badge ' + (parsed.label === 'DIRECT' ? 'amber' : (parsed.label === 'CF PROXYIP' ? 'blue' : 'green'));
 
         document.getElementById('cfUri').value = d.tunnelUri || 'TryCloudflare tunnel is connecting... click Refresh in a few seconds.';
         document.getElementById('dirUri').value = d.directUri || '';
@@ -958,6 +1056,15 @@
         document.getElementById('pPath').textContent = d.path;
         document.getElementById('pHost').textContent = d.host + ':' + d.port;
         document.getElementById('pSync').textContent = new Date().toLocaleTimeString();
+
+        if (!isEditingOutbound()) {
+          selectProto(parsed.proto);
+          document.getElementById('pxHost').value = parsed.host;
+          document.getElementById('pxPort').value = parsed.port;
+          document.getElementById('pxUser').value = parsed.user;
+          document.getElementById('pxPass').value = parsed.pass;
+        }
+        setMode(d.proxyipMode || 'fallback');
 
         // Telegram Proxy section
         const tgBadge = document.getElementById('tgBadge');
@@ -986,51 +1093,48 @@
           document.getElementById('tgPassInput').value = d.tgPass || '';
         }
 
-        // ProxyIP section
-        if (document.activeElement !== document.getElementById('proxyInput')) {
-          document.getElementById('proxyInput').value = d.proxyip || '';
-        }
-        setMode(d.proxyipMode || 'fallback');
-
-        const p = document.getElementById('presets');
-        p.innerHTML = '';
-        (d.presets || []).forEach(host => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'preset-card' + (host === d.proxyip ? ' active' : '');
-          btn.innerHTML = '<span class="preset-host">' + host + '</span><span class="preset-region">' + getRegionTag(host) + '</span>';
-          btn.onclick = () => {
-            document.getElementById('proxyInput').value = host;
-            saveProxy();
-          };
-          p.appendChild(btn);
-        });
-
         if (manual) showToast('Status synced');
       } catch (e) {
         showToast('Failed to reach server', true);
       }
     }
 
-    async function saveProxy() {
-      const ip = document.getElementById('proxyInput').value.trim();
-      const body = 'proxyip=' + encodeURIComponent(ip) + '&mode=' + encodeURIComponent(selectedMode);
+    async function postProxy(proxyValue, modeValue) {
+      const body = 'proxyip=' + encodeURIComponent(proxyValue) + '&mode=' + encodeURIComponent(modeValue);
       const r = await fetch('/api/proxyip?key=' + encodeURIComponent(authKey), {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body
       });
       if (r.ok) {
-        showToast(ip ? ('ProxyIP updated (' + selectedMode + ')') : 'ProxyIP disabled');
+        showToast(proxyValue ? ('Outbound updated (' + modeValue + ')') : 'Switched to Direct Only');
         refresh(false);
       } else {
-        showToast('Invalid ProxyIP format', true);
+        showToast('Invalid proxy format', true);
       }
     }
 
+    function saveProxy() {
+      const val = buildOutboundString();
+      postProxy(val, selectedMode);
+    }
+
+    function applyDefaultProxyIp() {
+      selectProto('proxyip');
+      document.getElementById('pxHost').value = 'ProxyIP.CMLiussss.net';
+      document.getElementById('pxPort').value = '443';
+      document.getElementById('pxUser').value = '';
+      document.getElementById('pxPass').value = '';
+      setMode('fallback');
+      postProxy(DEFAULT_PROXY_IP, 'fallback');
+    }
+
     function disableProxy() {
-      document.getElementById('proxyInput').value = '';
-      saveProxy();
+      document.getElementById('pxHost').value = '';
+      document.getElementById('pxPort').value = '';
+      document.getElementById('pxUser').value = '';
+      document.getElementById('pxPass').value = '';
+      postProxy('', 'fallback');
     }
 
     async function toggleTelegram() {

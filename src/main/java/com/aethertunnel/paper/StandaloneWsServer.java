@@ -1,4 +1,4 @@
-package com.vlessws.paper;
+package com.aethertunnel.paper;
 
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.ByteBuf;
@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class StandaloneWsServer {
 
-    private final VlessWsPlugin plugin;
+    private final AetherTunnelPlugin plugin;
     private final int port;
     private final ChannelGroup activeChannels;
 
@@ -33,15 +33,15 @@ public class StandaloneWsServer {
     private EventLoopGroup workerGroup;
     private Channel serverChannel;
 
-    public StandaloneWsServer(VlessWsPlugin plugin, int port, ChannelGroup activeChannels) {
+    public StandaloneWsServer(AetherTunnelPlugin plugin, int port, ChannelGroup activeChannels) {
         this.plugin = plugin;
         this.port = port;
         this.activeChannels = activeChannels;
     }
 
     public boolean start() {
-        this.bossGroup = new NioEventLoopGroup(1, new NamedDaemonThreadFactory("VlessWS-Boss"));
-        this.workerGroup = new NioEventLoopGroup(2, new NamedDaemonThreadFactory("VlessWS-Worker"));
+        this.bossGroup = new NioEventLoopGroup(1, new NamedDaemonThreadFactory("AetherTunnel-Boss"));
+        this.workerGroup = new NioEventLoopGroup(2, new NamedDaemonThreadFactory("AetherTunnel-Worker"));
 
         try {
             ServerBootstrap bootstrap = new ServerBootstrap();
@@ -88,10 +88,10 @@ public class StandaloneWsServer {
 
     private static final class StandaloneProtocolSniffer extends ByteToMessageDecoder {
 
-        private final VlessWsPlugin plugin;
+        private final AetherTunnelPlugin plugin;
         private final ChannelGroup activeChannels;
 
-        private StandaloneProtocolSniffer(VlessWsPlugin plugin, ChannelGroup activeChannels) {
+        private StandaloneProtocolSniffer(AetherTunnelPlugin plugin, ChannelGroup activeChannels) {
             this.plugin = plugin;
             this.activeChannels = activeChannels;
         }

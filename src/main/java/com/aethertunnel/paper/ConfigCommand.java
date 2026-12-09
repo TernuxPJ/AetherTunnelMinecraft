@@ -1,4 +1,4 @@
-package com.vlessws.paper;
+package com.aethertunnel.paper;
 
 import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.chat.ComponentBuilder;
@@ -23,9 +23,9 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
     private static final String PERMISSION = "wsconfig.admin";
     private static final List<String> SUBCOMMANDS = Arrays.asList("reload", "status", "proxyip");
 
-    private final VlessWsPlugin plugin;
+    private final AetherTunnelPlugin plugin;
 
-    public ConfigCommand(VlessWsPlugin plugin) {
+    public ConfigCommand(AetherTunnelPlugin plugin) {
         this.plugin = plugin;
     }
 
@@ -60,7 +60,7 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
         ConfigManager cfg = plugin.getConfigManager();
         if (args.length < 2) {
             String current = cfg.getProxyIp().isEmpty() ? "(none)" : cfg.getProxyIp();
-            sender.sendMessage(org.bukkit.ChatColor.GOLD + "[VlessWS] Current ProxyIP: "
+            sender.sendMessage(org.bukkit.ChatColor.GOLD + "[AetherTunnel] Current ProxyIP: "
                     + org.bukkit.ChatColor.AQUA + current
                     + org.bukkit.ChatColor.GRAY + " (mode: " + cfg.getProxyIpMode() + ")");
             sender.sendMessage(org.bukkit.ChatColor.GRAY + "Usage: /config proxyip <ip[:port]|off>");
@@ -70,24 +70,24 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
         String value = args[1].trim();
         if ("off".equalsIgnoreCase(value) || "clear".equalsIgnoreCase(value) || "none".equalsIgnoreCase(value)) {
             cfg.saveProxyIp("");
-            sender.sendMessage(org.bukkit.ChatColor.GREEN + "[VlessWS] ProxyIP cleared.");
+            sender.sendMessage(org.bukkit.ChatColor.GREEN + "[AetherTunnel] ProxyIP cleared.");
             return;
         }
 
         if (VlessWebSocketHandler.ProxyEndpoint.parse(value, 443) == null) {
-            sender.sendMessage(org.bukkit.ChatColor.RED + "[VlessWS] Invalid ProxyIP format. Use <ip> or <ip:port>.");
+            sender.sendMessage(org.bukkit.ChatColor.RED + "[AetherTunnel] Invalid ProxyIP format. Use <ip> or <ip:port>.");
             return;
         }
 
         cfg.saveProxyIp(value);
-        sender.sendMessage(org.bukkit.ChatColor.GREEN + "[VlessWS] ProxyIP set to "
+        sender.sendMessage(org.bukkit.ChatColor.GREEN + "[AetherTunnel] ProxyIP set to "
                 + org.bukkit.ChatColor.YELLOW + value
                 + org.bukkit.ChatColor.GREEN + " (mode: " + cfg.getProxyIpMode() + ").");
     }
 
     private void handleReload(CommandSender sender) {
         plugin.reloadNetworking();
-        sender.sendMessage(org.bukkit.ChatColor.GREEN + "[VlessWS] Configuration reloaded. Active mode: "
+        sender.sendMessage(org.bukkit.ChatColor.GREEN + "[AetherTunnel] Configuration reloaded. Active mode: "
                 + org.bukkit.ChatColor.YELLOW + plugin.getActiveMode()
                 + org.bukkit.ChatColor.GREEN + " on port "
                 + org.bukkit.ChatColor.YELLOW + plugin.getActivePort()
@@ -100,7 +100,7 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
         String proxyDisplay = cfg.getProxyIp().isEmpty() ? "disabled" : (cfg.getProxyIp() + " (" + cfg.getProxyIpMode() + ")");
         String cfDisplay = (cf != null && cf.isConnected()) ? cf.getTunnelUrl() : (cf != null ? cf.getStatusMessage() : "disabled");
 
-        sender.sendMessage(org.bukkit.ChatColor.GOLD + "=== VlessWS Status ===");
+        sender.sendMessage(org.bukkit.ChatColor.GOLD + "=== AetherTunnel Status ===");
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Mode: " + org.bukkit.ChatColor.AQUA + plugin.getActiveMode());
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Active Port: " + org.bukkit.ChatColor.AQUA + plugin.getActivePort());
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Host: " + org.bukkit.ChatColor.AQUA + cfg.getEffectiveHost());
@@ -131,7 +131,7 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
         if (sender instanceof Player) {
             Player player = (Player) sender;
 
-            TextComponent header = new TextComponent("[VlessWS] ");
+            TextComponent header = new TextComponent("[AetherTunnel] ");
             header.setColor(ChatColor.GOLD);
             header.setBold(true);
 
@@ -163,10 +163,10 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
             footer.setColor(ChatColor.GRAY);
             player.spigot().sendMessage(footer);
         } else {
-            sender.sendMessage("[VlessWS] Mode: " + plugin.getActiveMode() + " | Port: " + plugin.getActivePort());
+            sender.sendMessage("[AetherTunnel] Mode: " + plugin.getActiveMode() + " | Port: " + plugin.getActivePort());
             sender.sendMessage(uri);
             if (savedFile) {
-                sender.sendMessage("[VlessWS] Saved to " + relativePath);
+                sender.sendMessage("[AetherTunnel] Saved to " + relativePath);
             }
         }
     }

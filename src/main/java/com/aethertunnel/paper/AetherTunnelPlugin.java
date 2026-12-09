@@ -1,4 +1,4 @@
-package com.vlessws.paper;
+package com.aethertunnel.paper;
 
 import io.netty.channel.group.ChannelGroup;
 import io.netty.channel.group.DefaultChannelGroup;
@@ -7,7 +7,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public class VlessWsPlugin extends JavaPlugin {
+public class AetherTunnelPlugin extends JavaPlugin {
 
     private ConfigManager configManager;
     private NettyInjector nettyInjector;
@@ -49,7 +49,7 @@ public class VlessWsPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         stopNetworking();
-        getLogger().info("VlessWS disabled cleanly.");
+        getLogger().info("AetherTunnel disabled cleanly.");
     }
 
     public synchronized void reloadNetworking() {

@@ -1,4 +1,4 @@
-package com.vlessws.paper;
+package com.aethertunnel.paper;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
@@ -19,9 +19,7 @@ import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
 import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.util.AttributeKey;
 import io.netty.util.ReferenceCountUtil;
-import io.netty.util.concurrent.ScheduledFuture;
 
-import java.io.ByteArrayOutputStream;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -30,7 +28,6 @@ import java.util.ArrayDeque;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.Queue;
-import java.util.concurrent.TimeUnit;
 
 public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWebSocketFrame> {
 
@@ -42,20 +39,16 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
     private static final byte ADDR_TYPE_DOMAIN = 0x02;
     private static final byte ADDR_TYPE_IPV6 = 0x03;
 
-    private static final int CONNECT_TIMEOUT_MS = 8000;
-    private static final int FIRST_BYTE_TIMEOUT_MS = 4500;
+    private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int MAX_PENDING_BYTES = 1024 * 1024; // 1 MB cap while connecting
-    private static final int MAX_REPLAY_BYTES = 64 * 1024;    // 64 KB replay buffer for seamless fallback
 
     private final ConfigManager configManager;
     private final ChannelGroup activeChannels;
     private final Queue<ByteBuf> pendingClientFrames = new ArrayDeque<ByteBuf>();
-    private final ByteArrayOutputStream replayBuffer = new ByteArrayOutputStream();
 
     private boolean headerParsed = false;
     private boolean connecting = false;
     private boolean vlessResponseSent = false;
-    private boolean awaitingFirstResponse = false;
     private int pendingBytes = 0;
 
     private String targetHost;
@@ -64,7 +57,6 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
     private byte[] targetRawAddr;
 
     private Channel outboundChannel;
-    private ScheduledFuture<?> firstByteTimer;
 
     public VlessWebSocketHandler(ConfigManager configManager, ChannelGroup activeChannels) {
         this.configManager = configManager;
@@ -92,9 +84,6 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
         }
 
         if (outboundChannel != null && outboundChannel.isActive()) {
-            if (awaitingFirstResponse) {
-                appendReplayBytes(buf);
-            }
             outboundChannel.writeAndFlush(buf.retain());
             if (!outboundChannel.isWritable()) {
                 ctx.channel().config().setAutoRead(false);
@@ -220,11 +209,14 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
         ProxyEndpoint proxyEndpoint = ProxyEndpoint.parse(effectiveProxyRaw, targetPort);
         ProxyEndpoint directEndpoint = ProxyEndpoint.direct(targetHost, targetPort);
 
-        if (proxyEndpoint != null && configManager.isProxyIpAlways()) {
-            // Always mode: try ProxyIP / SOCKS5 / HTTP proxy first, seamlessly replay to Direct if rejected or failed
+        if (proxyEndpoint != null && proxyEndpoint.isRealProxy() && configManager.isProxyIpAlways()) {
+            // Real SOCKS5 / SOCKS4 / HTTP proxy in 'always' mode: route 100% of traffic through the proxy
+            // (with automatic fallback to Direct only if the proxy itself is unreachable)
             connectOutbound(wsChannel, proxyEndpoint, directEndpoint);
         } else {
-            // Fallback mode: try Direct first, retry via ProxyIP / SOCKS5 / HTTP proxy on failure
+            // Raw Cloudflare ProxyIP (host:port) or 'fallback' mode:
+            // Always dial Direct first so non-CF / Fastly / Google hosts never hit TLS SAN certificate mismatches,
+            // and seamlessly fall back to ProxyIP / proxy if direct fails.
             connectOutbound(wsChannel, directEndpoint, proxyEndpoint);
         }
     }
@@ -232,9 +224,8 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
     private void connectOutbound(final Channel wsChannel, final ProxyEndpoint primary, final ProxyEndpoint fallback) {
         connecting = true;
         outboundChannel = null;
-        cancelFirstByteTimer();
 
-        final OutboundRelayHandler relayHandler = new OutboundRelayHandler(wsChannel, primary, fallback);
+        final OutboundRelayHandler relayHandler = new OutboundRelayHandler(wsChannel);
 
         Bootstrap bootstrap = new Bootstrap();
         bootstrap.group(wsChannel.eventLoop())
@@ -254,7 +245,22 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                                     new HandshakeCallback() {
                                         @Override
                                         public void onSuccess(Channel channel, ByteBuf trailing) {
-                                            onOutboundReady(wsChannel, channel, primary, fallback, relayHandler, trailing);
+                                            onOutboundReady(wsChannel, channel, relayHandler, trailing);
+                                        }
+
+                                        @Override
+                                        public void onFailure(Channel channel) {
+                                            handleAttemptFailure(wsChannel, channel, fallback);
+                                        }
+                                    }
+                            ));
+                        } else if (primary.type == ProxyType.SOCKS4) {
+                            ch.pipeline().addLast("socks4-handshake", new Socks4HandshakeHandler(
+                                    primary, targetHost, targetPort, targetAddrType, targetRawAddr,
+                                    new HandshakeCallback() {
+                                        @Override
+                                        public void onSuccess(Channel channel, ByteBuf trailing) {
+                                            onOutboundReady(wsChannel, channel, relayHandler, trailing);
                                         }
 
                                         @Override
@@ -269,7 +275,7 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                                     new HandshakeCallback() {
                                         @Override
                                         public void onSuccess(Channel channel, ByteBuf trailing) {
-                                            onOutboundReady(wsChannel, channel, primary, fallback, relayHandler, trailing);
+                                            onOutboundReady(wsChannel, channel, relayHandler, trailing);
                                         }
 
                                         @Override
@@ -298,16 +304,15 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                     return;
                 }
                 if (primary.type == ProxyType.DIRECT || primary.type == ProxyType.PROXY_IP) {
-                    onOutboundReady(wsChannel, future.channel(), primary, fallback, relayHandler, null);
+                    onOutboundReady(wsChannel, future.channel(), relayHandler, null);
                 }
-                // For SOCKS5 and HTTP, handshake handler runs on channelActive and invokes onOutboundReady
+                // SOCKS5 / SOCKS4 / HTTP handshake handlers fire onOutboundReady after tunnel is established
             }
         });
     }
 
-    private void onOutboundReady(final Channel wsChannel, final Channel ch, final ProxyEndpoint primary,
-                                 final ProxyEndpoint fallback, final OutboundRelayHandler relayHandler,
-                                 ByteBuf trailing) {
+    private void onOutboundReady(final Channel wsChannel, final Channel ch,
+                                 final OutboundRelayHandler relayHandler, ByteBuf trailing) {
         if (!wsChannel.isActive()) {
             ReferenceCountUtil.release(trailing);
             releasePendingFrames();
@@ -319,46 +324,21 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
         outboundChannel = ch;
         relayHandler.markReady();
 
-        // Only arm first-byte replay fallback when trying a CF ProxyIP with a fallback available
-        boolean armReplay = (primary.type == ProxyType.PROXY_IP && fallback != null);
-        awaitingFirstResponse = armReplay;
-
-        if (!armReplay && !vlessResponseSent) {
-            sendVlessResponseHeader(wsChannel);
+        if (!vlessResponseSent) {
+            vlessResponseSent = true;
+            ByteBuf responseHeader = Unpooled.wrappedBuffer(new byte[]{VLESS_VERSION, 0x00});
+            wsChannel.writeAndFlush(new BinaryWebSocketFrame(responseHeader));
         }
 
         boolean wrote = false;
-        if (replayBuffer.size() > 0) {
-            byte[] prev = replayBuffer.toByteArray();
-            if (!armReplay) {
-                replayBuffer.reset();
-            }
-            ch.write(Unpooled.wrappedBuffer(prev));
-            wrote = true;
-        }
-
         ByteBuf queued;
         while ((queued = pendingClientFrames.poll()) != null) {
-            if (armReplay) {
-                appendReplayBytes(queued);
-            }
             ch.write(queued);
             wrote = true;
         }
         pendingBytes = 0;
         if (wrote) {
             ch.flush();
-        }
-
-        if (armReplay) {
-            firstByteTimer = wsChannel.eventLoop().schedule(new Runnable() {
-                @Override
-                public void run() {
-                    if (awaitingFirstResponse && outboundChannel == ch) {
-                        relayHandler.triggerFallback(ch);
-                    }
-                }
-            }, FIRST_BYTE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         }
 
         if (ch.isWritable()) {
@@ -378,7 +358,6 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
     }
 
     private void handleAttemptFailure(Channel wsChannel, Channel failedChannel, ProxyEndpoint fallback) {
-        cancelFirstByteTimer();
         if (failedChannel != null) {
             failedChannel.close();
         }
@@ -387,70 +366,8 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
             return;
         }
         connecting = false;
-        awaitingFirstResponse = false;
-        replayBuffer.reset();
         releasePendingFrames();
         wsChannel.close();
-    }
-
-    private void sendVlessResponseHeader(Channel wsChannel) {
-        if (!vlessResponseSent && wsChannel.isActive()) {
-            vlessResponseSent = true;
-            ByteBuf responseHeader = Unpooled.wrappedBuffer(new byte[]{VLESS_VERSION, 0x00});
-            wsChannel.writeAndFlush(new BinaryWebSocketFrame(responseHeader));
-        }
-    }
-
-    private void appendReplayBytes(ByteBuf buf) {
-        int readable = buf.readableBytes();
-        if (readable <= 0) {
-            return;
-        }
-        int room = MAX_REPLAY_BYTES - replayBuffer.size();
-        if (room <= 0) {
-            return;
-        }
-        int toCopy = Math.min(readable, room);
-        byte[] tmp = new byte[toCopy];
-        buf.getBytes(buf.readerIndex(), tmp);
-        replayBuffer.write(tmp, 0, toCopy);
-    }
-
-    private void cancelFirstByteTimer() {
-        if (firstByteTimer != null) {
-            firstByteTimer.cancel(false);
-            firstByteTimer = null;
-        }
-    }
-
-    private static boolean isProxyIpRejection(ByteBuf data) {
-        int len = data.readableBytes();
-        if (len < 2) {
-            return false;
-        }
-        int idx = data.readerIndex();
-        int b0 = data.getUnsignedByte(idx);
-        int b1 = data.getUnsignedByte(idx + 1);
-
-        // TLS Fatal Alert (0x15 0x03) on first response: ProxyIP rejected non-CF SNI
-        if (b0 == 0x15 && b1 == 0x03) {
-            return true;
-        }
-
-        // Plain HTTP sent to TLS-443 ProxyIP or Cloudflare origin error (400 / 521 / 522 / 525 / 526)
-        if (len >= 12 && b0 == 'H' && b1 == 'T' && data.getUnsignedByte(idx + 2) == 'T' && data.getUnsignedByte(idx + 3) == 'P') {
-            int checkLen = Math.min(len, 24);
-            byte[] head = new byte[checkLen];
-            data.getBytes(idx, head);
-            String line = new String(head, StandardCharsets.US_ASCII);
-            return line.startsWith("HTTP/1.1 400")
-                    || line.startsWith("HTTP/1.0 400")
-                    || line.startsWith("HTTP/1.1 521")
-                    || line.startsWith("HTTP/1.1 522")
-                    || line.startsWith("HTTP/1.1 525")
-                    || line.startsWith("HTTP/1.1 526");
-        }
-        return false;
     }
 
     @Override
@@ -463,8 +380,6 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
 
     @Override
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
-        cancelFirstByteTimer();
-        replayBuffer.reset();
         releasePendingFrames();
         if (outboundChannel != null) {
             closeOnFlush(outboundChannel);
@@ -475,8 +390,6 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        cancelFirstByteTimer();
-        replayBuffer.reset();
         releasePendingFrames();
         closeOnFlush(ctx.channel());
     }
@@ -499,6 +412,7 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
         DIRECT,
         PROXY_IP,
         SOCKS5,
+        SOCKS4,
         HTTP
     }
 
@@ -515,6 +429,10 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
             this.port = port;
             this.username = username;
             this.password = password;
+        }
+
+        public boolean isRealProxy() {
+            return type == ProxyType.SOCKS5 || type == ProxyType.SOCKS4 || type == ProxyType.HTTP;
         }
 
         public static ProxyEndpoint direct(String host, int port) {
@@ -539,6 +457,14 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                 type = ProxyType.SOCKS5;
                 fallbackPort = 1080;
                 rest = trimmed.substring(9);
+            } else if (lower.startsWith("socks4a://")) {
+                type = ProxyType.SOCKS4;
+                fallbackPort = 1080;
+                rest = trimmed.substring(10);
+            } else if (lower.startsWith("socks4://")) {
+                type = ProxyType.SOCKS4;
+                fallbackPort = 1080;
+                rest = trimmed.substring(9);
             } else if (lower.startsWith("socks://")) {
                 type = ProxyType.SOCKS5;
                 fallbackPort = 1080;
@@ -549,7 +475,6 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                 rest = trimmed.substring(7);
             }
 
-            // Strip any trailing path
             int slashIdx = rest.indexOf('/');
             if (slashIdx >= 0) {
                 rest = rest.substring(0, slashIdx);
@@ -615,46 +540,22 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
         void onFailure(Channel channel);
     }
 
-    private final class OutboundRelayHandler extends ChannelInboundHandlerAdapter {
+    private static final class OutboundRelayHandler extends ChannelInboundHandlerAdapter {
 
         private final Channel wsChannel;
-        private final ProxyEndpoint primary;
-        private final ProxyEndpoint fallback;
         private boolean ready = false;
-        private boolean detached = false;
 
-        private OutboundRelayHandler(Channel wsChannel, ProxyEndpoint primary, ProxyEndpoint fallback) {
+        private OutboundRelayHandler(Channel wsChannel) {
             this.wsChannel = wsChannel;
-            this.primary = primary;
-            this.fallback = fallback;
         }
 
         private void markReady() {
             this.ready = true;
         }
 
-        private void triggerFallback(Channel ch) {
-            if (detached) {
-                return;
-            }
-            detached = true;
-            cancelFirstByteTimer();
-            awaitingFirstResponse = false;
-            if (outboundChannel == ch) {
-                outboundChannel = null;
-            }
-            ch.close();
-            if (fallback != null && wsChannel.isActive() && !vlessResponseSent) {
-                connectOutbound(wsChannel, fallback, null);
-            } else {
-                replayBuffer.reset();
-                closeOnFlush(wsChannel);
-            }
-        }
-
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
-            if (detached || !ready) {
+            if (!ready) {
                 ReferenceCountUtil.release(msg);
                 return;
             }
@@ -666,22 +567,6 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
         }
 
         private void forwardPayload(Channel ws, Channel out, ByteBuf data) {
-            if (detached) {
-                ReferenceCountUtil.release(data);
-                return;
-            }
-            if (awaitingFirstResponse) {
-                if (primary.type == ProxyType.PROXY_IP && fallback != null && isProxyIpRejection(data)) {
-                    ReferenceCountUtil.release(data);
-                    triggerFallback(out);
-                    return;
-                }
-                cancelFirstByteTimer();
-                awaitingFirstResponse = false;
-                replayBuffer.reset();
-                sendVlessResponseHeader(ws);
-            }
-
             if (ws.isActive()) {
                 ws.writeAndFlush(new BinaryWebSocketFrame(data));
                 if (!ws.isWritable()) {
@@ -695,7 +580,7 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
 
         @Override
         public void channelWritabilityChanged(ChannelHandlerContext ctx) throws Exception {
-            if (!detached && ready && ctx.channel().isWritable() && wsChannel.isActive()) {
+            if (ready && ctx.channel().isWritable() && wsChannel.isActive()) {
                 wsChannel.config().setAutoRead(true);
             }
             super.channelWritabilityChanged(ctx);
@@ -703,38 +588,21 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
 
         @Override
         public void channelInactive(ChannelHandlerContext ctx) throws Exception {
-            if (detached) {
-                return;
-            }
             if (!ready) {
-                // Handshake handler handles its own failure
                 return;
             }
-            if (awaitingFirstResponse && fallback != null && !vlessResponseSent) {
-                triggerFallback(ctx.channel());
-                return;
-            }
-            cancelFirstByteTimer();
-            replayBuffer.reset();
             closeOnFlush(wsChannel);
             super.channelInactive(ctx);
         }
 
         @Override
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-            if (detached) {
-                return;
-            }
-            if (awaitingFirstResponse && fallback != null && !vlessResponseSent) {
-                triggerFallback(ctx.channel());
-                return;
-            }
             closeOnFlush(ctx.channel());
         }
     }
 
     /**
-     * Pure Java 8 / Netty 4.0.23 SOCKS5 client handshake (RFC 1928 + RFC 1929 username/password auth).
+     * Pure Java 8 / Netty 4.0.23 SOCKS5 client handshake (RFC 1928 + RFC 1929).
      */
     private static final class Socks5HandshakeHandler extends ChannelInboundHandlerAdapter {
 
@@ -768,14 +636,14 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
             ctx.channel().config().setAutoRead(true);
             boolean hasAuth = proxy.username != null && !proxy.username.isEmpty();
             ByteBuf greeting = ctx.alloc().buffer(4);
-            greeting.writeByte(0x05); // VER
+            greeting.writeByte(0x05);
             if (hasAuth) {
-                greeting.writeByte(0x02); // NMETHODS = 2
-                greeting.writeByte(0x00); // NO AUTH
-                greeting.writeByte(0x02); // USER/PASS
+                greeting.writeByte(0x02);
+                greeting.writeByte(0x00);
+                greeting.writeByte(0x02);
             } else {
-                greeting.writeByte(0x01); // NMETHODS = 1
-                greeting.writeByte(0x00); // NO AUTH
+                greeting.writeByte(0x01);
+                greeting.writeByte(0x00);
             }
             ctx.writeAndFlush(greeting);
         }
@@ -835,7 +703,7 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                 if (acc.readableBytes() < 2) {
                     return;
                 }
-                acc.readByte(); // subnegotiation version
+                acc.readByte();
                 byte status = acc.readByte();
                 if (status != 0x00) {
                     fail(ctx);
@@ -859,15 +727,14 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                 }
                 int needed;
                 if (atyp == 0x01) {
-                    needed = 4 + 4 + 2;
+                    needed = 10;
                 } else if (atyp == 0x04) {
-                    needed = 4 + 16 + 2;
+                    needed = 22;
                 } else if (atyp == 0x03) {
                     if (acc.readableBytes() < 5) {
                         return;
                     }
-                    int dLen = acc.getUnsignedByte(rIdx + 4);
-                    needed = 4 + 1 + dLen + 2;
+                    needed = 7 + acc.getUnsignedByte(rIdx + 4);
                 } else {
                     fail(ctx);
                     return;
@@ -886,9 +753,9 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
 
         private void sendConnectRequest(ChannelHandlerContext ctx) {
             ByteBuf req = ctx.alloc().buffer(64);
-            req.writeByte(0x05); // VER
-            req.writeByte(0x01); // CMD = CONNECT
-            req.writeByte(0x00); // RSV
+            req.writeByte(0x05);
+            req.writeByte(0x01);
+            req.writeByte(0x00);
             if (targetAddrType == ADDR_TYPE_IPV4 && targetRawAddr != null && targetRawAddr.length == 4) {
                 req.writeByte(0x01);
                 req.writeBytes(targetRawAddr);
@@ -903,6 +770,118 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
             }
             req.writeShort(targetPort);
             ctx.writeAndFlush(req);
+        }
+
+        private void fail(ChannelHandlerContext ctx) {
+            if (!finished) {
+                finished = true;
+                ReferenceCountUtil.release(acc);
+                callback.onFailure(ctx.channel());
+            }
+        }
+
+        @Override
+        public void channelInactive(ChannelHandlerContext ctx) {
+            fail(ctx);
+        }
+
+        @Override
+        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+            fail(ctx);
+        }
+    }
+
+    /**
+     * Pure Java 8 / Netty 4.0.23 SOCKS4 / SOCKS4a client handshake (supports IPv4 & domain names).
+     */
+    private static final class Socks4HandshakeHandler extends ChannelInboundHandlerAdapter {
+
+        private final ProxyEndpoint proxy;
+        private final String targetHost;
+        private final int targetPort;
+        private final byte targetAddrType;
+        private final byte[] targetRawAddr;
+        private final HandshakeCallback callback;
+
+        private final ByteBuf acc = Unpooled.buffer(16);
+        private boolean finished = false;
+
+        private Socks4HandshakeHandler(ProxyEndpoint proxy, String targetHost, int targetPort,
+                                       byte targetAddrType, byte[] targetRawAddr, HandshakeCallback callback) {
+            this.proxy = proxy;
+            this.targetHost = targetHost;
+            this.targetPort = targetPort;
+            this.targetAddrType = targetAddrType;
+            this.targetRawAddr = targetRawAddr;
+            this.callback = callback;
+        }
+
+        @Override
+        public void channelActive(ChannelHandlerContext ctx) {
+            ctx.channel().config().setAutoRead(true);
+            boolean isIpv4 = (targetAddrType == ADDR_TYPE_IPV4 && targetRawAddr != null && targetRawAddr.length == 4);
+            byte[] userBytes = (proxy.username != null && !proxy.username.isEmpty())
+                    ? proxy.username.getBytes(StandardCharsets.UTF_8)
+                    : new byte[0];
+            byte[] hostBytes = isIpv4 ? new byte[0] : targetHost.getBytes(StandardCharsets.UTF_8);
+
+            ByteBuf req = ctx.alloc().buffer(16 + userBytes.length + hostBytes.length);
+            req.writeByte(0x04); // VN = 4
+            req.writeByte(0x01); // CD = CONNECT
+            req.writeShort(targetPort);
+            if (isIpv4) {
+                req.writeBytes(targetRawAddr);
+            } else {
+                // SOCKS4a sentinel IP 0.0.0.1
+                req.writeByte(0x00);
+                req.writeByte(0x00);
+                req.writeByte(0x00);
+                req.writeByte(0x01);
+            }
+            if (userBytes.length > 0) {
+                req.writeBytes(userBytes);
+            }
+            req.writeByte(0x00); // null-terminated USERID
+            if (!isIpv4) {
+                req.writeBytes(hostBytes);
+                req.writeByte(0x00); // null-terminated domain (SOCKS4a)
+            }
+            ctx.writeAndFlush(req);
+        }
+
+        @Override
+        public void channelRead(ChannelHandlerContext ctx, Object msg) {
+            if (finished) {
+                ctx.fireChannelRead(msg);
+                return;
+            }
+            if (!(msg instanceof ByteBuf)) {
+                ReferenceCountUtil.release(msg);
+                return;
+            }
+            ByteBuf in = (ByteBuf) msg;
+            try {
+                acc.writeBytes(in);
+            } finally {
+                ReferenceCountUtil.release(in);
+            }
+
+            if (acc.readableBytes() < 8) {
+                return;
+            }
+            acc.readByte(); // VN (0x00)
+            byte rep = acc.readByte();
+            acc.skipBytes(6); // DSTPORT + DSTIP
+            if (rep != 0x5A) {
+                fail(ctx);
+                return;
+            }
+
+            ByteBuf trailing = acc.isReadable() ? acc.readBytes(acc.readableBytes()) : null;
+            finished = true;
+            ReferenceCountUtil.release(acc);
+            ctx.pipeline().remove(this);
+            callback.onSuccess(ctx.channel(), trailing);
         }
 
         private void fail(ChannelHandlerContext ctx) {

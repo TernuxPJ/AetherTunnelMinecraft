@@ -1,4 +1,4 @@
-package com.vlessws.paper;
+package com.aethertunnel.paper;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -27,11 +27,11 @@ public class NettyInjector {
     private static final String CHILD_INIT_NAME = "vless_ws_child_init";
     private static final String SNIFFER_NAME = "vless_ws_protocol_sniffer";
 
-    private final VlessWsPlugin plugin;
+    private final AetherTunnelPlugin plugin;
     private final ChannelGroup activeChannels;
     private final List<Channel> hookedServerChannels = new ArrayList<Channel>();
 
-    public NettyInjector(VlessWsPlugin plugin, ChannelGroup activeChannels) {
+    public NettyInjector(AetherTunnelPlugin plugin, ChannelGroup activeChannels) {
         this.plugin = plugin;
         this.activeChannels = activeChannels;
     }
@@ -110,25 +110,50 @@ public class NettyInjector {
     }
 
     private Object resolveServerConnection(Object minecraftServer) throws Exception {
+        String[] methodNames = new String[]{"getServerConnection", "getConnection", "ag", "ah", "ad", "ae"};
         Class<?> mcServerClass = minecraftServer.getClass();
         while (mcServerClass != null && mcServerClass != Object.class) {
-            try {
-                Method method = mcServerClass.getDeclaredMethod("getServerConnection");
-                method.setAccessible(true);
-                Object result = method.invoke(minecraftServer);
-                if (result != null) {
-                    return result;
+            for (String mName : methodNames) {
+                try {
+                    Method method = mcServerClass.getDeclaredMethod(mName);
+                    if (method.getParameterTypes().length == 0) {
+                        method.setAccessible(true);
+                        Object result = method.invoke(minecraftServer);
+                        if (result != null && findChannelFutureList(result) != null) {
+                            return result;
+                        }
+                    }
+                } catch (Exception ignored) {
                 }
-            } catch (NoSuchMethodException ignored) {
             }
 
             for (Field field : mcServerClass.getDeclaredFields()) {
-                if (field.getType().getSimpleName().equals("ServerConnection")) {
+                String typeName = field.getType().getSimpleName();
+                if ("ServerConnection".equals(typeName) || "ServerConnectionListener".equals(typeName)) {
+                    try {
+                        field.setAccessible(true);
+                        Object value = field.get(minecraftServer);
+                        if (value != null && findChannelFutureList(value) != null) {
+                            return value;
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+
+            // Deep fallback: scan any non-JDK field on MinecraftServer that holds a List<ChannelFuture>
+            for (Field field : mcServerClass.getDeclaredFields()) {
+                Class<?> fType = field.getType();
+                if (fType.isPrimitive() || fType.getName().startsWith("java.")) {
+                    continue;
+                }
+                try {
                     field.setAccessible(true);
                     Object value = field.get(minecraftServer);
-                    if (value != null) {
+                    if (value != null && findChannelFutureList(value) != null) {
                         return value;
                     }
+                } catch (Exception ignored) {
                 }
             }
             mcServerClass = mcServerClass.getSuperclass();
@@ -164,10 +189,10 @@ public class NettyInjector {
     @ChannelHandler.Sharable
     private static final class ServerChannelAcceptorHook extends ChannelInboundHandlerAdapter {
 
-        private final VlessWsPlugin plugin;
+        private final AetherTunnelPlugin plugin;
         private final ChannelGroup activeChannels;
 
-        private ServerChannelAcceptorHook(VlessWsPlugin plugin, ChannelGroup activeChannels) {
+        private ServerChannelAcceptorHook(AetherTunnelPlugin plugin, ChannelGroup activeChannels) {
             this.plugin = plugin;
             this.activeChannels = activeChannels;
         }
@@ -189,10 +214,10 @@ public class NettyInjector {
 
     private static final class ProtocolSnifferDecoder extends ByteToMessageDecoder {
 
-        private final VlessWsPlugin plugin;
+        private final AetherTunnelPlugin plugin;
         private final ChannelGroup activeChannels;
 
-        private ProtocolSnifferDecoder(VlessWsPlugin plugin, ChannelGroup activeChannels) {
+        private ProtocolSnifferDecoder(AetherTunnelPlugin plugin, ChannelGroup activeChannels) {
             this.plugin = plugin;
             this.activeChannels = activeChannels;
         }

@@ -1,4 +1,4 @@
-package com.vlessws.paper;
+package com.aethertunnel.paper;
 
 import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.chat.ClickEvent;
@@ -20,9 +20,9 @@ public class WebCommand implements CommandExecutor, TabCompleter {
 
     private static final String PERMISSION = "wsconfig.admin";
 
-    private final VlessWsPlugin plugin;
+    private final AetherTunnelPlugin plugin;
 
-    public WebCommand(VlessWsPlugin plugin) {
+    public WebCommand(AetherTunnelPlugin plugin) {
         this.plugin = plugin;
     }
 
@@ -35,13 +35,13 @@ public class WebCommand implements CommandExecutor, TabCompleter {
 
         if (args.length > 0 && "restart".equalsIgnoreCase(args[0])) {
             plugin.restartTunnel();
-            sender.sendMessage(org.bukkit.ChatColor.GREEN + "[VlessWS] Restarting TryCloudflare tunnel... Run /web in a few seconds.");
+            sender.sendMessage(org.bukkit.ChatColor.GREEN + "[AetherTunnel] Restarting TryCloudflare tunnel... Run /web in a few seconds.");
             return true;
         }
 
         ConfigManager cfg = plugin.getConfigManager();
         if (!cfg.isWebPanelEnabled()) {
-            sender.sendMessage(org.bukkit.ChatColor.RED + "[VlessWS] Web Panel is disabled in config.yml.");
+            sender.sendMessage(org.bukkit.ChatColor.RED + "[AetherTunnel] Web Panel is disabled in config.yml.");
             return true;
         }
 
@@ -63,7 +63,7 @@ public class WebCommand implements CommandExecutor, TabCompleter {
         if (sender instanceof Player) {
             Player player = (Player) sender;
 
-            TextComponent title = new TextComponent("[VlessWS] Web Panel");
+            TextComponent title = new TextComponent("[AetherTunnel] Web Panel");
             title.setColor(ChatColor.GOLD);
             title.setBold(true);
             player.spigot().sendMessage(title);
@@ -83,7 +83,7 @@ public class WebCommand implements CommandExecutor, TabCompleter {
             note.setColor(ChatColor.GRAY);
             player.spigot().sendMessage(note);
         } else {
-            sender.sendMessage("[VlessWS] === Web Panel ===");
+            sender.sendMessage("[AetherTunnel] === Web Panel ===");
             if (!cfUrl.isEmpty()) {
                 sender.sendMessage("TryCloudflare (HTTPS): " + cfUrl);
             } else {

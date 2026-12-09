@@ -7,7 +7,7 @@ mode: "same-port"
 # Listening port used in "separate-port" and "auto" modes (ignored in "same-port", which uses Bukkit.getPort())
 port: 8080
 
-# WebSocket endpoint path (base path strictly validated on WS upgrade; supports ?proxyip=host:port)
+# WebSocket endpoint path (base path strictly validated on WS upgrade; supports ?proxyip=...)
 path: "/ws"
 
 # VLESS client UUID v4 (leave empty to auto-generate and save on first startup; also used as Web Panel access key)
@@ -25,35 +25,27 @@ web-panel: true
 # Automatically download/run Cloudflare Quick Tunnel (trycloudflare.com) over HTTP/2 with auto-reconnect
 trycloudflare: true
 
-# Default outbound ProxyIP or real outbound SOCKS5/HTTP proxy:
-#   Examples: "ProxyIP.CMLiussss.net:443", "socks5://user:pass@host:1080", "http://host:8080"
+# Single default outbound ProxyIP or custom SOCKS5 / SOCKS4 / HTTP proxy:
+#   Default CF ProxyIP:  "ProxyIP.CMLiussss.net:443"
+#   Real SOCKS5 Proxy:   "socks5://user:pass@host:1080" (or "socks5://host:1080")
+#   Real SOCKS4/4a:      "socks4://host:1080" (or "socks4://user@host:1080")
+#   Real HTTP CONNECT:   "http://user:pass@host:8080" (or "http://host:8080")
+#   Direct only:         ""
 proxyip: "ProxyIP.CMLiussss.net:443"
 
-# ProxyIP routing mode:
-#   "fallback" - Connect directly first; retry via proxyip if direct connection fails
-#   "always"   - Try proxyip / SOCKS5 / HTTP proxy first (with automatic first-byte replay to direct if rejected)
+# Outbound routing mode:
+#   "fallback" - Direct first; fall back to proxyip/proxy if direct connection fails
+#   "always"   - For SOCKS5/SOCKS4/HTTP proxies: route 100% of traffic through the proxy (fallback to direct if offline)
 proxyip-mode: "fallback"
-
-# Built-in CMLiussss ProxyIP presets selectable from the Web Panel
-proxyip-presets:
-  - "ProxyIP.CMLiussss.net:443"
-  - "ProxyIP.US.CMLiussss.net:443"
-  - "ProxyIP.SG.CMLiussss.net:443"
-  - "ProxyIP.JP.CMLiussss.net:443"
-  - "ProxyIP.HK.CMLiussss.net:443"
-  - "ProxyIP.DE.CMLiussss.net:443"
-  - "ProxyIP.GB.CMLiussss.net:443"
-  - "ProxyIP.KR.CMLiussss.net:443"
-  - "ProxyIP.Oracle.CMLiussss.net:443"
 
 # Embedded Telegram SOCKS5 Proxy (authenticated RFC 1929, multiplexed on the same port)
 telegram-proxy:
   enabled: true
-  username: "vlessws"
+  username: "aether"
   password: ""
 
 # Enable if your direct host is fronted by your own TLS reverse proxy on port 443
 tls: false
 
 # Remark / label appended to the VLESS URI
-remark: "Paper189-WS"
+remark: "AetherTunnel"

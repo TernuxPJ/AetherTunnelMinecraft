@@ -1,4 +1,4 @@
-package com.vlessws.paper;
+package com.aethertunnel.paper;
 
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -29,18 +29,10 @@ public class ConfigManager {
     private static final String PASS_ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private static final List<String> DEFAULT_CMLIUSSSS_PROXIES = Arrays.asList(
-            "ProxyIP.CMLiussss.net:443",
-            "ProxyIP.US.CMLiussss.net:443",
-            "ProxyIP.SG.CMLiussss.net:443",
-            "ProxyIP.JP.CMLiussss.net:443",
-            "ProxyIP.HK.CMLiussss.net:443",
-            "ProxyIP.DE.CMLiussss.net:443",
-            "ProxyIP.GB.CMLiussss.net:443",
-            "ProxyIP.KR.CMLiussss.net:443",
-            "ProxyIP.Oracle.CMLiussss.net:443"
+            "ProxyIP.CMLiussss.net:443"
     );
 
-    private final VlessWsPlugin plugin;
+    private final AetherTunnelPlugin plugin;
 
     private volatile String mode = "same-port";
     private volatile int port = 8080;
@@ -56,14 +48,14 @@ public class ConfigManager {
     private volatile String proxyIpMode = "fallback";
     private volatile List<String> proxyIpPresets = new ArrayList<String>(DEFAULT_CMLIUSSSS_PROXIES);
     private volatile boolean tls = false;
-    private volatile String remark = "Paper189-WS";
+    private volatile String remark = "AetherTunnel";
 
     // Embedded Telegram SOCKS5 Proxy settings
     private volatile boolean telegramProxyEnabled = true;
-    private volatile String telegramUser = "vlessws";
+    private volatile String telegramUser = "aether";
     private volatile String telegramPass = "";
 
-    public ConfigManager(VlessWsPlugin plugin) {
+    public ConfigManager(AetherTunnelPlugin plugin) {
         this.plugin = plugin;
     }
 
@@ -161,13 +153,13 @@ public class ConfigManager {
 
         this.tls = cfg.getBoolean("tls", false);
 
-        String rawRemark = cfg.getString("remark", "Paper189-WS");
-        this.remark = (rawRemark == null || rawRemark.trim().isEmpty()) ? "Paper189-WS" : rawRemark.trim();
+        String rawRemark = cfg.getString("remark", "AetherTunnel");
+        this.remark = (rawRemark == null || rawRemark.trim().isEmpty()) ? "AetherTunnel" : rawRemark.trim();
 
         // Telegram SOCKS5 Proxy settings
         this.telegramProxyEnabled = cfg.getBoolean("telegram-proxy.enabled", true);
-        String rawTgUser = cfg.getString("telegram-proxy.username", "vlessws");
-        this.telegramUser = (rawTgUser == null || rawTgUser.trim().isEmpty()) ? "vlessws" : rawTgUser.trim();
+        String rawTgUser = cfg.getString("telegram-proxy.username", "aether");
+        this.telegramUser = (rawTgUser == null || rawTgUser.trim().isEmpty()) ? "aether" : rawTgUser.trim();
         String rawTgPass = cfg.getString("telegram-proxy.password", "");
         if (rawTgPass == null || rawTgPass.trim().isEmpty()) {
             rawTgPass = generateRandomPassword(14);
@@ -264,7 +256,7 @@ public class ConfigManager {
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(5000);
-            conn.setRequestProperty("User-Agent", "VlessWS-Paper/1.0");
+            conn.setRequestProperty("User-Agent", "AetherTunnel/1.0");
             int status = conn.getResponseCode();
             if (status == HttpURLConnection.HTTP_OK) {
                 reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));

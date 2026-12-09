@@ -1,60 +1,73 @@
 <p align="center">
-  <img src="branding/vlessws-256.png" width="108" height="108" alt="VlessWS" />
+  <img src="branding/aethertunnel-256.png" width="108" height="108" alt="AetherTunnel" />
 </p>
 
-<h1 align="center">VlessWS</h1>
+<h1 align="center">AetherTunnel</h1>
 
 <p align="center">
-  <strong>Universal Embedded VLESS-over-WebSocket Server Plugin for PaperSpigot 1.8.8 (1.8.9-Compatible)</strong><br/>
-  Java 8 · Native Netty 4.0.23 Pipeline Multiplexing · CMLiussss ProxyIP · TryCloudflare HTTP/2 · Obsidian Web Panel
+  <strong>Universal Embedded VLESS-WS, Telegram SOCKS5 Proxy &amp; Obsidian Control Panel for Minecraft Servers</strong><br/>
+  Minecraft 1.8.8 – 1.21.4+ · JDK 8 / 11 / 12 / 17 / 21 / 25 · Zero External Dependencies · TryCloudflare HTTP/2
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/PaperSpigot-1.8.8%20%7C%201.8.9-2F6BFF?style=for-the-badge" alt="PaperSpigot 1.8.8 / 1.8.9" />
-  <img src="https://img.shields.io/badge/Java-8%20%7C%20Netty%204.0.23-0A101D?style=for-the-badge" alt="Java 8 & Netty 4.0.23" />
+  <img src="https://img.shields.io/badge/Minecraft-1.8.8%20--%201.21.4%2B-2F6BFF?style=for-the-badge" alt="Minecraft 1.8.8 - 1.21.4+" />
+  <img src="https://img.shields.io/badge/JDK-8%20%7C%2011%20%7C%2012%20%7C%2017%20%7C%2021%20%7C%2025-0A101D?style=for-the-badge" alt="JDK 8 to 25" />
   <img src="https://img.shields.io/badge/Dependencies-Zero%20External-16A34A?style=for-the-badge" alt="Zero External Dependencies" />
-  <img src="https://img.shields.io/badge/Web%20Panel-Obsidian%20%2B%20TryCloudflare-0EA5E9?style=for-the-badge" alt="Obsidian Web Panel" />
+  <img src="https://img.shields.io/badge/Telegram%20Proxy-Same--Port%20SOCKS5-2AABEE?style=for-the-badge" alt="Telegram Proxy" />
   <img src="https://img.shields.io/badge/License-MIT-1F2937?style=for-the-badge" alt="MIT License" />
 </p>
 
 <p align="center">
   <a href="#overview">Overview</a> ·
-  <a href="#networking-modes--protocols">Networking</a> ·
+  <a href="#universal-compatibility-matrix">Compatibility</a> ·
+  <a href="#networking-modes--protocols">Protocols</a> ·
   <a href="#system-architecture">Architecture</a> ·
   <a href="#core-engineering-highlights">Engineering</a> ·
-  <a href="#web-panel--cmliussss-proxyip">Web Panel</a> ·
+  <a href="#web-panel--endpoints">Web Panel</a> ·
   <a href="#commands--configuration">Commands</a> ·
   <a href="#repository-structure">Structure</a> ·
-  <a href="#build--deployment">Build</a> ·
-  <a href="#automated-ci--verification">CI/CD</a>
+  <a href="#automated-ci--auto-release">CI/CD</a>
 </p>
 
 ---
 
 ## Overview
 
-**VlessWS** is a lightweight, zero-external-dependency **PaperSpigot 1.8.8 (1.8.9-compatible)** plugin that embeds a production-ready **VLESS v0 over WebSocket** server, a **CMLiussss ProxyIP** relay manager, a **TryCloudflare HTTP/2 Quick Tunnel** watchdog, and a **flat-matte Obsidian Web Control Panel** directly inside your Minecraft server.
+**AetherTunnel** is a universal, zero-external-dependency Minecraft server plugin (**Paper, Spigot, Purpur, Pufferfish — 1.8.8 through 1.21.4+**) compiled to **Java 8 bytecode** so a single lightweight JAR runs seamlessly on **JDK 8, 11, 12, 17, 21, and 25**.
 
-Built strictly on **Java 8** and Paper's bundled **Netty `4.0.23.Final`** stack, VlessWS compiles into a tiny JAR with zero dependency conflicts and works universally across **single-port shared hosts** (Aternos, Magmanode, Falix, Pterodactyl panels) as well as dedicated **VPS** servers.
+It embeds a complete **VLESS v0 over WebSocket** server, an authenticated **Same-Port Telegram SOCKS5 Proxy (`tg://socks`)**, a structured **Outbound Proxy Engine (`ProxyIP`, `SOCKS5`, `SOCKS4/4a`, `HTTP CONNECT`)**, a **TryCloudflare HTTP/2 Quick Tunnel** watchdog, and a flat-matte **Obsidian Web Control Panel** directly inside your Minecraft server — working on single-port shared hosts (Pterodactyl, Magmanode, Aternos, Falix) and dedicated VPS servers alike.
 
 ### Key Capabilities at a Glance
-- **Universal Single-Port Multiplexing (`same-port`):** Hooks directly into Paper 1.8.8's Netty `ServerConnection` pipeline to sniff the first 4 bytes of every TCP connection—routing HTTP/WebSocket traffic to VlessWS while letting Minecraft packets flow untouched with zero TPS impact.
-- **Zero External Dependencies:** Uses Paper's native `io.netty:netty-all:4.0.23.Final` HTTP & WebSocket codecs (`HttpServerCodec`, `HttpObjectAggregator`, `WebSocketServerProtocolHandler`)—no shaded libraries, minimal RAM footprint.
-- **Obsidian Web Control Panel (`/web`):** Served directly by the plugin on `/` and `/panel` with Google Fonts (`Plus Jakarta Sans` & `JetBrains Mono`), live active client counter, one-click VLESS URI & Base64 subscription copy, scannable QR codes, and instant ProxyIP switching.
-- **TryCloudflare HTTP/2 Auto-Reconnect:** Automatically downloads and runs `cloudflared` over `--protocol http2` (TCP/443 instead of blocked UDP/QUIC) with an exponential-backoff watchdog and one-click panel/in-game restart.
-- **CMLiussss ProxyIP Routing:** Ships with 9 built-in CMLiussss regional ProxyIP presets, `fallback` (recommended) and `always` failover modes, plus per-connection `?proxyip=host:port` query overrides.
+- **Universal Multi-Version & Multi-JDK JAR:** Single JAR runs on **MC 1.8.8, 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.x, and 1.21.x+** across **JDK 8, 11, 12, 17, 21, and 25** with zero external dependencies.
+- **Triple-Protocol Same-Port Multiplexing (`same-port`):** Sniffs the first 1–4 bytes of incoming TCP connections on your Minecraft port to route **Minecraft**, **HTTP/WebSocket (VLESS + Web Panel)**, and **Telegram SOCKS5 (`0x05`)** cleanly with zero TPS impact.
+- **Obsidian Control Panel (`/web`):** Fixed-header/fixed-footer Obsidian UI with Google Fonts (`Inter`, `Plus Jakarta Sans`, `JetBrains Mono`), live MC & JDK version badge, active connection counter, one-click VLESS/Subscription/Telegram links, and QR codes.
+- **Full Outbound Proxy Support (`ProxyIP`, `SOCKS5`, `SOCKS4/4a`, `HTTP`):** Single clean default ProxyIP (`ProxyIP.CMLiussss.net:443`) with zero Fastly/non-CF TLS SAN errors, plus full authenticated `SOCKS5`, `SOCKS4/4a`, and `HTTP CONNECT` outbound routing to exit from any country.
+- **TryCloudflare HTTP/2 Auto-Reconnect:** Runs `cloudflared` over `--protocol http2` (TCP/443 instead of blocked UDP/QUIC) with exponential-backoff auto-reconnect and one-click panel restart.
+
+---
+
+## Universal Compatibility Matrix
+
+| Server Versions | Recommended JDK | Netty Stack | NMS Pipeline Hook | Status |
+| --- | --- | --- | --- | --- |
+| **1.8.8 · 1.8.9** | JDK 8 / 11 / 12 | Netty `4.0.23` | `ServerConnection` (`v1_8_R3`) | Verified |
+| **1.9.4 · 1.10.2 · 1.11.2 · 1.12.2** | JDK 8 / 11 / 12 / 17 | Netty `4.0.x` – `4.1.x` | `ServerConnection` reflection | Supported |
+| **1.13.2 · 1.14.4 · 1.15.2 · 1.16.5** | JDK 11 / 12 / 16 / 17 | Netty `4.1.x` | `ServerConnection` reflection | Supported |
+| **1.17.1 · 1.18.2 · 1.19.4 · 1.20.4** | JDK 17 / 21 | Netty `4.1.x` | `ServerConnectionListener` (`getConnection`) | Supported |
+| **1.20.6 · 1.21 · 1.21.1 · 1.21.3 · 1.21.4+** | JDK 21 / 25 | Netty `4.1.11x+` | `ServerConnectionListener` + deep `ChannelFuture` scan | Supported |
 
 ---
 
 ## Networking Modes & Protocols
 
-| Mode / Feature | Transport | Port Binding | Technical Architecture & Best Use Case |
+| Feature / Mode | Protocol | Port | Technical Architecture & Best Use Case |
 | --- | --- | --- | --- |
-| **`same-port`** *(Default)* | TCP → MC / HTTP / WS | Minecraft `server-port` | Injects a 4-byte `ByteToMessageDecoder` sniffer at the head of Paper's Netty pipeline. Works out of the box on single-port hosts (Pterodactyl, Magmanode, Aternos, Falix) with zero extra ports. |
-| **`separate-port`** | Standalone Netty TCP | Custom `port` (e.g. `8080`) | Runs an isolated Netty `ServerBootstrap` (`1` boss / `2` worker threads) for VPS or multi-port hosts without touching Minecraft's server pipeline. |
-| **`auto`** | Adaptive | Custom → Fallback MC | Attempts `separate-port` when `port != Bukkit.getPort()`; automatically falls back to `same-port` if the host blocks binding extra ports. |
-| **TryCloudflare Tunnel** | Cloudflare Quick Tunnel (`http2`) | HTTPS `443` Edge TLS | Exposes both the WebSocket endpoint (`/ws`) and Obsidian Web Panel (`/panel`) over a free `*.trycloudflare.com` TLS domain via TCP/443 HTTP/2 with auto-reconnect. |
-| **CMLiussss ProxyIP** | Outbound Relay (`fallback` / `always`) | Port `443` / Custom | Routes Cloudflare-hosted destinations cleanly via built-in `ProxyIP.*.CMLiussss.net:443` relays while allowing non-CF destinations (like `gstatic.com` latency checks) to connect directly. |
+| **`same-port`** *(Default)* | MC + HTTP/WS + SOCKS5 | Minecraft `server-port` | Multiplexes Minecraft, VLESS-WS, Obsidian Web Panel, and Telegram SOCKS5 on one port. Works on Pterodactyl, Magmanode, Aternos, Falix, and VPS. |
+| **`separate-port`** | HTTP/WS + SOCKS5 | Custom `port` (e.g. `8080`) | Dedicated Netty `ServerBootstrap` (`1` boss / `2` worker threads) without touching Minecraft's server pipeline. |
+| **`auto`** | Adaptive | Custom → Fallback MC | Tries `separate-port` first when `port != Bukkit.getPort()`; falls back automatically to `same-port` if extra ports are blocked. |
+| **Telegram Proxy** | RFC 1928 / 1929 SOCKS5 | Same Port | Authenticated (`user`/`pass`) SOCKS5 server with one-click `tg://socks`, `https://t.me/socks`, and QR codes for Telegram Android, iOS & Desktop. |
+| **Outbound Relay** | `ProxyIP` · `SOCKS5` · `SOCKS4/4a` · `HTTP` | Configurable | Raw CF ProxyIP dials direct first (zero Fastly SAN errors); real `SOCKS5`/`SOCKS4`/`HTTP` proxies route 100% of traffic in `always` mode. |
+| **TryCloudflare Tunnel** | Cloudflare Quick Tunnel (`http2`) | HTTPS `443` Edge TLS | Exposes `/ws` and `/panel` over `*.trycloudflare.com` via TCP/443 HTTP/2 with automatic reconnect. |
 
 ---
 
@@ -62,32 +75,38 @@ Built strictly on **Java 8** and Paper's bundled **Netty `4.0.23.Final`** stack,
 
 ```mermaid
 flowchart LR
-    MC["Minecraft 1.8.8 / 1.8.9 Client"]
+    MC["Minecraft Client
+(1.8.8 – 1.21.4+)"]
     VLESS["VLESS Client
 (v2rayNG · v2rayN · Nekobox · Hiddify)"]
+    TG["Telegram App
+(tg://socks · t.me/socks)"]
     WEB["Admin Browser
-(Obsidian Web Panel)"]
+(Obsidian Control Panel)"]
     CF["TryCloudflare Edge
 (*.trycloudflare.com · TLS 443 · HTTP/2)"]
 
     SNIFF["NettyInjector / StandaloneWsServer
-4-Byte TCP Protocol Sniffer"]
-    GAME["PaperSpigot 1.8.8
-Native Game Pipeline"]
+1-4 Byte Protocol Sniffer"]
+    GAME["Minecraft Server Pipeline"]
+    TG_H["TelegramSocks5Handler
+RFC 1928/1929 Auth SOCKS5"]
     PANEL["WebPanelHandler
 / · /panel · /sub · /api/* · /icon.png"]
     WS["VlessWebSocketHandler
-VLESS v0 Framing · Backpressure · 5m Idle Reap"]
-    OUT["Outbound TCP Target
-Direct / CMLiussss ProxyIP Failover"]
+VLESS v0 · Backpressure · 5m Idle Reap"]
+    OUT["Outbound Engine
+Direct · ProxyIP · SOCKS5 · SOCKS4/4a · HTTP"]
 
     MC --> SNIFF
+    TG --> SNIFF
     VLESS --> CF
     WEB --> CF
     VLESS -. Direct .-> SNIFF
     CF --> SNIFF
 
-    SNIFF -- Minecraft Bytes --> GAME
+    SNIFF -- Minecraft --> GAME
+    SNIFF -- SOCKS5 0x05 --> TG_H
     SNIFF -- HTTP GET/POST/HEAD --> PANEL
     PANEL -- WS Upgrade /ws --> WS
     WS --> OUT
@@ -97,45 +116,37 @@ Direct / CMLiussss ProxyIP Failover"]
 
 ## Core Engineering Highlights
 
-### 1. Zero-Latency Netty 4.0.23 Pipeline Injection (`NettyInjector`)
-- Uses safe reflection on `MinecraftServer.getServer().getServerConnection()` across `v1_8_R3` to attach a lightweight channel initializer to every active Netty `ChannelFuture`.
-- Peeks at the first 4 bytes without consuming them: if the stream starts with `GET `, `POST`, or `HEAD`, Minecraft's handlers are cleanly removed on that single channel and replaced with `IdleStateHandler(0, 0, 300)`, `HttpServerCodec`, `HttpObjectAggregator(65536)`, `WebPanelHandler`, `WebSocketServerProtocolHandler`, and `VlessWebSocketHandler`.
-- Non-HTTP connections immediately remove the sniffer from the pipeline so normal Minecraft players experience **zero added latency**.
+### 1. Cross-Version NMS Reflection (`NettyInjector`)
+- Resolves both legacy Spigot/Paper `ServerConnection` (`1.8.8–1.16.5`) and Mojang-mapped `ServerConnectionListener` (`1.17–1.21.4+`), plus a deep fallback scan for any `List<ChannelFuture>` field—ensuring compatibility with future Paper/Purpur releases across JDK 8 through JDK 25.
 
-### 2. Pure Java 8 VLESS v0 Engine with Backpressure (`VlessWebSocketHandler`)
-- Implements the complete VLESS v0 binary header parser (version, 16-byte UUID verification, addon length, TCP command `0x01`, port, and IPv4 / Domain / IPv6 address types) and sends the `[0x00, 0x00]` response header before streaming raw TCP payloads over binary WebSocket frames.
-- Enforces Netty `channelWritabilityChanged` backpressure (`AUTO_READ` toggling) and a 5-minute `IdleStateHandler` timeout so idle or slow clients never leak memory on low-RAM game hosts.
+### 2. Netty 4.0 & 4.1 Binary Compatibility (`WebPanelHandler`)
+- Uses standard string HTTP headers and APIs common to both Netty `4.0.23.Final` and Netty `4.1.115+`, zero `javax.*` or `sun.*` calls, and Java 8 bytecode (`major version 52`).
 
-### 3. Resilient TryCloudflare HTTP/2 Watchdog (`CloudflaredManager`)
-- Automatically detects Linux/Windows/macOS architecture (`amd64` / `arm64`), caches the `cloudflared` binary in `plugins/VlessWS/bin/`, and launches it with `--protocol http2 --no-autoupdate` to bypass UDP/QUIC firewalls common on Pterodactyl and shared hosts.
-- Continuously monitors the tunnel process and automatically reconnects with exponential backoff (`5s → 10s → 20s → 30s`, resetting after 30s of healthy uptime) while exposing live status and one-click restarts in `/web` and the Web Panel.
+### 3. Zero-SAN-Error Outbound Proxy Engine (`VlessWebSocketHandler`)
+- Implements pure Java 8 / Netty handshakes for **SOCKS5 (RFC 1928/1929)**, **SOCKS4 / SOCKS4a** (IPv4 + domain names), and **HTTP CONNECT** (with optional Basic auth).
+- Raw Cloudflare `ProxyIP` entries always dial direct first and fall back on failure—completely preventing Fastly / non-Cloudflare TLS SAN certificate mismatch errors—while real `SOCKS5`/`SOCKS4`/`HTTP` proxies route 100% of traffic through your chosen exit server in `always` mode.
 
-### 4. Smart CMLiussss ProxyIP Failover
-- Ships with 9 built-in CMLiussss presets (`Global`, `US`, `SG`, `JP`, `HK`, `DE`, `GB`, `KR`, `Oracle`) and supports per-connection `?proxyip=host:port` overrides directly in the WebSocket path.
-- In **`fallback`** mode *(recommended)*, outbound connections dial directly first and retry through the configured ProxyIP on failure; in **`always`** mode, connections dial the ProxyIP first and safely fall back to direct if the relay rejects non-Cloudflare destinations (preventing `-1` ping failures on `gstatic.com/generate_204`).
+### 4. Authenticated Same-Port Telegram Proxy (`TelegramSocks5Handler`)
+- Sniffs unambiguous SOCKS5 greetings (`0x05 <nmethods 1..4> <0x00..0x02>`) without ever colliding with Minecraft handshakes or HTTP requests.
+- Enforces constant-time RFC 1929 username/password verification (`MessageDigest.isEqual`) so your server can never be abused as an open proxy.
 
-### 5. Obsidian Web Control Panel (`WebPanelHandler` + `panel.html`)
-- Flat-matte Obsidian UI (`#08080A` canvas, 1px borders, Google Fonts `Plus Jakarta Sans` + `JetBrains Mono`) authenticated via your plugin UUID (`?key=<uuid>` or `X-Auth-Key` header).
-- Includes live telemetry KPIs, TryCloudflare TLS & Direct VLESS URIs, Base64 subscription endpoint (`/sub`), instant QR code modal, regional ProxyIP cards, and one-click tunnel restart.
+### 5. Obsidian Control Panel (`panel.html`)
+- Fixed 64px top header, fixed 42px bottom footer, `Inter` + `Plus Jakarta Sans` + `JetBrains Mono` Google Fonts, live MC/JDK telemetry badge, VLESS & Base64 subscription copy, Telegram Proxy manager, and structured Outbound Proxy builder.
 
 ---
 
-## Web Panel & CMLiussss ProxyIP
-
-### Built-In HTTP & WebSocket Endpoints
+## Web Panel & Endpoints
 
 | Endpoint | Method | Auth | Description |
 | --- | --- | --- | --- |
-| `/` · `/panel` | `GET` | UI Unlock | Serves the Obsidian Web Control Panel (supports `?key=<uuid>` auto-login) |
-| `/ws` | `GET` (WS) | VLESS UUID | VLESS-over-WebSocket tunnel endpoint (supports `?proxyip=host:port` override) |
-| `/sub` | `GET` | `?key=<uuid>` | Base64-encoded VLESS subscription containing TryCloudflare TLS + Direct URIs |
-| `/api/status` | `GET` | Key / Header | Live JSON telemetry: mode, port, active clients, tunnel URL, ProxyIP & presets |
-| `/api/proxyip` | `POST` | Key / Header | Live-updates `proxyip` and `proxyip-mode` (`fallback` / `always`) and persists to `config.yml` |
-| `/api/tunnel/restart` | `POST` | Key / Header | Triggers an immediate TryCloudflare HTTP/2 tunnel restart |
-| `/icon.png` | `GET` | Public | Serves the bundled VlessWS Obsidian icon (`image/png`, cached 24h) |
-
-### Built-In CMLiussss ProxyIP Presets
-`ProxyIP.CMLiussss.net:443` · `ProxyIP.US.CMLiussss.net:443` · `ProxyIP.SG.CMLiussss.net:443` · `ProxyIP.JP.CMLiussss.net:443` · `ProxyIP.HK.CMLiussss.net:443` · `ProxyIP.DE.CMLiussss.net:443` · `ProxyIP.GB.CMLiussss.net:443` · `ProxyIP.KR.CMLiussss.net:443` · `ProxyIP.Oracle.CMLiussss.net:443`
+| `/` · `/panel` | `GET` | UI Unlock | Serves the Obsidian Web Control Panel (`?key=<uuid>` auto-login) |
+| `/ws` | `GET` (WS) | VLESS UUID | VLESS-over-WebSocket endpoint (supports `?proxyip=...` override) |
+| `/sub` | `GET` | `?key=<uuid>` | Base64 VLESS subscription (TryCloudflare TLS + Direct URIs) |
+| `/api/status` | `GET` | Key / Header | Live JSON telemetry: MC/JDK version, mode, port, clients, tunnel, outbound & Telegram |
+| `/api/proxyip` | `POST` | Key / Header | Updates outbound `ProxyIP`, `SOCKS5`, `SOCKS4`, `HTTP`, or Direct mode live |
+| `/api/telegram` | `POST` | Key / Header | Enables/disables Telegram Proxy and updates credentials live |
+| `/api/tunnel/restart` | `POST` | Key / Header | Restarts the TryCloudflare HTTP/2 Quick Tunnel immediately |
+| `/icon.png` | `GET` | Public | Serves the bundled AetherTunnel Obsidian icon (`image/png`) |
 
 ---
 
@@ -143,9 +154,9 @@ Direct / CMLiussss ProxyIP Failover"]
 
 | Command | Permission | Default | Description |
 | --- | --- | --- | --- |
-| `/config` | `wsconfig.admin` | `op` | Prints clickable Direct & TryCloudflare VLESS URIs in chat/console |
-| `/config status` | `wsconfig.admin` | `op` | Shows active mode, port, client count, ProxyIP, and TryCloudflare status |
-| `/config proxyip <ip[:port]\|off>` | `wsconfig.admin` | `op` | Sets or disables the active ProxyIP live without restarting |
+| `/config` | `wsconfig.admin` | `op` | Prints clickable Direct & TryCloudflare VLESS URIs |
+| `/config status` | `wsconfig.admin` | `op` | Shows active mode, port, active clients, outbound proxy & TryCloudflare status |
+| `/config proxyip <proxy\|off>` | `wsconfig.admin` | `op` | Sets a ProxyIP, `socks5://`, `socks4://`, `http://` proxy, or disables outbound proxy |
 | `/config reload` | `wsconfig.admin` | `op` | Reloads `config.yml` and reinitializes networking |
 | `/web` | `wsconfig.admin` | `op` | Prints the authenticated TryCloudflare & direct Obsidian Web Panel URLs |
 | `/web restart` | `wsconfig.admin` | `op` | Restarts the TryCloudflare HTTP/2 Quick Tunnel immediately |
@@ -155,62 +166,42 @@ Direct / CMLiussss ProxyIP Failover"]
 ## Repository Structure
 
 ```text
-vless-ws-paper/
-├── .github/
-│   └── workflows/
-│       └── build.yml                       # GitHub Actions Java 8 Maven CI & Release pipeline
-├── branding/
-│   └── vlessws-256.png                     # Official VlessWS Obsidian brand icon (256x256)
-├── src/
-│   └── main/
-│       ├── java/com/vlessws/paper/
-│       │   ├── VlessWsPlugin.java          # Plugin lifecycle, mode selection & tunnel orchestration
-│       │   ├── ConfigManager.java          # YAML config, UUID auto-gen, URI builder & public IP detection
-│       │   ├── NettyInjector.java          # Paper 1.8.8 ServerConnection reflection & 4-byte HTTP sniffer
-│       │   ├── StandaloneWsServer.java     # Isolated Netty ServerBootstrap for separate-port / auto modes
-│       │   ├── VlessWebSocketHandler.java  # Pure Java 8 VLESS v0 TCP proxy, ProxyIP failover & backpressure
-│       │   ├── WebPanelHandler.java        # HTTP router, /sub Base64 subscription & JSON control API
-│       │   ├── CloudflaredManager.java     # Auto-download & HTTP/2 auto-reconnect TryCloudflare manager
-│       │   ├── ConfigCommand.java          # /config [status|proxyip|reload] command handler
-│       │   └── WebCommand.java             # /web [restart] command handler
-│       └── resources/
-│           ├── plugin.yml                  # Spigot plugin descriptor & permissions
-│           ├── config.yml                  # Default configuration & CMLiussss presets
-│           ├── web/panel.html              # Obsidian Web Control Panel (Google Fonts + QR + ProxyIP UI)
-│           └── branding/vlessws-96.png     # Embedded Web Panel favicon & navbar logo
-├── pom.xml                                 # Java 8 Maven build (provided spigot-api, bungeecord-chat, netty)
+aether-tunnel/
+├── .github/workflows/build.yml                 # Build + Multi-JDK (8/11/17/21/25) Verify + Auto-Tag & Release
+├── branding/aethertunnel-256.png               # Official AetherTunnel Obsidian brand icon (256x256)
+├── src/main/
+│   ├── java/com/aethertunnel/paper/
+│   │   ├── AetherTunnelPlugin.java             # Plugin lifecycle, mode selection & tunnel orchestration
+│   │   ├── ConfigManager.java                  # YAML config, UUID/Telegram auto-gen & URI/deep-link builders
+│   │   ├── NettyInjector.java                  # Universal MC 1.8.8-1.21.4+ NMS reflection & protocol sniffer
+│   │   ├── StandaloneWsServer.java             # Isolated Netty ServerBootstrap for separate-port / auto modes
+│   │   ├── VlessWebSocketHandler.java          # VLESS v0 + SOCKS5 + SOCKS4/4a + HTTP CONNECT + ProxyIP engine
+│   │   ├── TelegramSocks5Handler.java          # Authenticated RFC 1928/1929 Same-Port Telegram SOCKS5 proxy
+│   │   ├── WebPanelHandler.java                # Netty 4.0/4.1-safe HTTP router, /sub & JSON control API
+│   │   ├── CloudflaredManager.java             # Auto-download & HTTP/2 auto-reconnect TryCloudflare manager
+│   │   ├── ConfigCommand.java                  # /config [status|proxyip|reload]
+│   │   └── WebCommand.java                     # /web [restart]
+│   └── resources/
+│       ├── plugin.yml                          # Universal Spigot/Paper descriptor (api-version 1.13)
+│       ├── config.yml                          # Default config (single default ProxyIP + Telegram Proxy)
+│       ├── web/panel.html                      # Obsidian Web Control Panel (fixed header/footer + Google Fonts)
+│       └── branding/aethertunnel-96.png        # Embedded Web Panel favicon & logo
+├── pom.xml                                     # Java 8 Maven build (zero external dependencies)
 ├── .gitignore
 └── README.md
 ```
 
 ---
 
-## Build & Deployment
+## Automated CI & Auto-Release
 
-### Local Maven Build (JDK 8)
-```bash
-mvn -B clean package
-```
-The compiled plugin JAR is emitted at `target/VlessWS-1.0.0.jar`.
+Every push to `main` / `master` (or manual workflow dispatch) runs a **3-stage GitHub Actions pipeline** (`.github/workflows/build.yml`):
 
-### Server Installation
-1. Drop `target/VlessWS-1.0.0.jar` into your PaperSpigot 1.8.8 server's `plugins/` folder.
-2. Start or restart the server — VlessWS automatically generates a UUID v4, hooks the server port (`same-port`), and launches the TryCloudflare HTTP/2 tunnel.
-3. Run `/web` in-game or in console to open the **Obsidian Web Control Panel**, or run `/config` to copy your VLESS URI directly.
-
----
-
-## Automated CI & Verification
-
-Every push to `main` / `master`, pull request, or `v*` tag is built and verified automatically by `.github/workflows/build.yml`:
-
-| Step | Action / Command | Coverage |
+| Stage | Job | Coverage |
 | --- | --- | --- |
-| **1. JDK 8 Environment** | `actions/setup-java@v5` (`temurin` 8 + Maven cache) | Clean Java 8 bytecode targeting PaperSpigot 1.8.8 |
-| **2. Maven Build** | `mvn -B clean package` | Compiles all 9 Java classes and packages resources (`panel.html`, `vlessws-96.png`, `config.yml`, `plugin.yml`) |
-| **3. JAR Verification** | `ls -lh target/VlessWS-*.jar` | Confirms lightweight zero-dependency plugin JAR output |
-| **4. Artifact Upload** | `actions/upload-artifact@v4` | Publishes `VlessWS-Paper188-JAR` on every workflow run |
-| **5. Automated Release** | `softprops/action-gh-release@v2` | Attaches `VlessWS-*.jar` with auto-generated release notes on `v*` tag pushes |
+| **1** | **Build Universal JAR** | Compiles Java 8 bytecode (`major version 52`) via `mvn -B clean package` and uploads `AetherTunnel-Universal-JAR` |
+| **2** | **Verify Multi-JDK Matrix** | Validates the built JAR, resources, and bytecode across **JDK 8, JDK 11, JDK 17, JDK 21, and JDK 25** in parallel |
+| **3** | **Auto-Tag & GitHub Release** | Automatically creates & pushes Git tag `v1.0.<run_number>` and publishes a GitHub Release with `AetherTunnel-1.0.0.jar` attached |
 
 ---
 

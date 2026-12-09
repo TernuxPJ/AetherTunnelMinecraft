@@ -1,20 +1,21 @@
-name: VlessWS
+name: AetherTunnel
 version: 1.0.0
-main: com.vlessws.paper.VlessWsPlugin
-description: Universal embedded VLESS-over-WebSocket server with CMLiussss ProxyIPs, Web Panel, and TryCloudflare
-author: VlessWS
+main: com.aethertunnel.paper.AetherTunnelPlugin
+api-version: 1.13
+description: Universal Minecraft (1.8.8-1.21.4+, JDK 8-25) Embedded VLESS-WS, Telegram SOCKS5 Proxy, Outbound SOCKS5/4/HTTP & Obsidian Web Panel
+author: AetherTunnel
 commands:
   config:
-    description: Displays the VLESS URI, manages ProxyIP, reloads the server, or checks status.
-    usage: /config [reload|status|proxyip <ip[:port]|off>]
+    description: Displays the VLESS URI, manages outbound ProxyIP/SOCKS/HTTP, reloads the server, or checks status.
+    usage: /config [reload|status|proxyip <proxy|off>]
     permission: wsconfig.admin
     permission-message: "&cYou do not have permission to use this command."
   web:
-    description: Displays the live TryCloudflare Web Panel URL or restarts the tunnel.
+    description: Displays the live TryCloudflare Obsidian Web Panel URL or restarts the tunnel.
     usage: /web [restart]
     permission: wsconfig.admin
     permission-message: "&cYou do not have permission to use this command."
 permissions:
   wsconfig.admin:
-    description: Allows viewing VLESS config, Web Panel URL, managing ProxyIP, and reloading the plugin.
+    description: Allows viewing VLESS config, Obsidian Web Panel URL, Telegram Proxy, managing outbound proxies, and reloading the plugin.
     default: op

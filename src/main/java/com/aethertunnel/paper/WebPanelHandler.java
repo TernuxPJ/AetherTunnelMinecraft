@@ -1,4 +1,4 @@
-package com.vlessws.paper;
+package com.aethertunnel.paper;
 
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelFutureListener;
@@ -7,7 +7,6 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.http.DefaultFullHttpResponse;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.FullHttpResponse;
-import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpVersion;
@@ -27,13 +26,13 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
 
     private static final byte[] PANEL_HTML_BYTES = loadResourceBytes(
             "/web/panel.html",
-            "<!DOCTYPE html><html><body><h2>VlessWS Panel resource missing.</h2></body></html>".getBytes(StandardCharsets.UTF_8)
+            "<!DOCTYPE html><html><body><h2>AetherTunnel Panel resource missing.</h2></body></html>".getBytes(StandardCharsets.UTF_8)
     );
-    private static final byte[] ICON_PNG_BYTES = loadResourceBytes("/branding/vlessws-96.png", new byte[0]);
+    private static final byte[] ICON_PNG_BYTES = loadResourceBytes("/branding/aethertunnel-96.png", new byte[0]);
 
-    private final VlessWsPlugin plugin;
+    private final AetherTunnelPlugin plugin;
 
-    public WebPanelHandler(VlessWsPlugin plugin) {
+    public WebPanelHandler(AetherTunnelPlugin plugin) {
         this.plugin = plugin;
     }
 
@@ -62,7 +61,7 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
         String wsPath = cfg.getPath();
 
         // 1. WebSocket Upgrade Requests -> strictly validate basePath and forward to WebSocketServerProtocolHandler
-        String upgrade = req.headers().get(HttpHeaders.Names.UPGRADE);
+        String upgrade = req.headers().get("Upgrade");
         if ("websocket".equalsIgnoreCase(upgrade)) {
             if (!HttpMethod.GET.equals(req.getMethod())) {
                 sendText(ctx, HttpResponseStatus.METHOD_NOT_ALLOWED, "text/plain; charset=UTF-8", "Method Not Allowed");
@@ -236,6 +235,8 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
 
         return "{"
                 + "\"mode\":\"" + escapeJson(plugin.getActiveMode()) + "\","
+                + "\"mcVersion\":\"" + escapeJson(Bukkit.getBukkitVersion()) + "\","
+                + "\"javaVersion\":\"" + escapeJson(System.getProperty("java.version", "unknown")) + "\","
                 + "\"port\":" + activePort + ","
                 + "\"host\":\"" + escapeJson(cfg.getEffectiveHost()) + "\","
                 + "\"path\":\"" + escapeJson(cfg.getPath()) + "\","
@@ -330,10 +331,10 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
         FullHttpResponse response = new DefaultFullHttpResponse(
                 HttpVersion.HTTP_1_1, status, Unpooled.wrappedBuffer(bytes)
         );
-        response.headers().set(HttpHeaders.Names.CONTENT_TYPE, contentType);
-        response.headers().set(HttpHeaders.Names.CONTENT_LENGTH, bytes.length);
-        response.headers().set(HttpHeaders.Names.CACHE_CONTROL, cacheControl);
-        response.headers().set(HttpHeaders.Names.CONNECTION, HttpHeaders.Values.CLOSE);
+        response.headers().set("Content-Type", contentType);
+        response.headers().set("Content-Length", bytes.length);
+        response.headers().set("Cache-Control", cacheControl);
+        response.headers().set("Connection", "close");
         ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
     }
 
