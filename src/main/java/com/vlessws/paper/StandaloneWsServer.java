@@ -1,7 +1,9 @@
 package com.vlessws.paper;
 
 import io.netty.bootstrap.ServerBootstrap;
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.ChannelPipeline;
@@ -10,11 +12,13 @@ import io.netty.channel.group.ChannelGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
 import io.netty.handler.timeout.IdleStateHandler;
 
+import java.util.List;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -51,14 +55,7 @@ public class StandaloneWsServer {
                     .childHandler(new ChannelInitializer<SocketChannel>() {
                         @Override
                         protected void initChannel(SocketChannel ch) {
-                            ConfigManager cfg = plugin.getConfigManager();
-                            ChannelPipeline pipeline = ch.pipeline();
-                            pipeline.addLast("idle-state", new IdleStateHandler(0, 0, 300));
-                            pipeline.addLast("http-codec", new HttpServerCodec());
-                            pipeline.addLast("http-aggregator", new HttpObjectAggregator(65536));
-                            pipeline.addLast("web-panel-router", new WebPanelHandler(plugin));
-                            pipeline.addLast("ws-protocol", new WebSocketServerProtocolHandler(cfg.getPath(), null, false, 65536));
-                            pipeline.addLast("vless-handler", new VlessWebSocketHandler(cfg, activeChannels));
+                            ch.pipeline().addLast("standalone-sniffer", new StandaloneProtocolSniffer(plugin, activeChannels));
                         }
                     });
 
@@ -86,6 +83,42 @@ public class StandaloneWsServer {
         if (workerGroup != null) {
             workerGroup.shutdownGracefully(0, 1, TimeUnit.SECONDS).awaitUninterruptibly(2000L);
             workerGroup = null;
+        }
+    }
+
+    private static final class StandaloneProtocolSniffer extends ByteToMessageDecoder {
+
+        private final VlessWsPlugin plugin;
+        private final ChannelGroup activeChannels;
+
+        private StandaloneProtocolSniffer(VlessWsPlugin plugin, ChannelGroup activeChannels) {
+            this.plugin = plugin;
+            this.activeChannels = activeChannels;
+        }
+
+        @Override
+        protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) {
+            if (in.readableBytes() < 1) {
+                return;
+            }
+            byte b0 = in.getByte(in.readerIndex());
+            ChannelPipeline pipeline = ctx.pipeline();
+            ConfigManager cfg = plugin.getConfigManager();
+
+            if (b0 == 0x05 && cfg.isTelegramProxyEnabled()) {
+                pipeline.addLast("idle-state", new IdleStateHandler(0, 0, 300));
+                pipeline.addLast("tg-socks5", new TelegramSocks5Handler(cfg, activeChannels));
+                pipeline.remove(this);
+                return;
+            }
+
+            pipeline.addLast("idle-state", new IdleStateHandler(0, 0, 300));
+            pipeline.addLast("http-codec", new HttpServerCodec());
+            pipeline.addLast("http-aggregator", new HttpObjectAggregator(65536));
+            pipeline.addLast("web-panel-router", new WebPanelHandler(plugin));
+            pipeline.addLast("ws-protocol", new WebSocketServerProtocolHandler(cfg.getPath(), null, false, 65536));
+            pipeline.addLast("vless-handler", new VlessWebSocketHandler(cfg, activeChannels));
+            pipeline.remove(this);
         }
     }
 

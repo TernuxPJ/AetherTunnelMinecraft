@@ -1,6 +1,6 @@
 # Networking mode:
-#   "same-port"     - Multiplexes WebSocket + Web Panel on the Minecraft server port (works on Aternos, Magmanode, Pterodactyl, etc.)
-#   "separate-port" - Runs a standalone Netty HTTP/WebSocket server on the configured port below
+#   "same-port"     - Multiplexes WebSocket, Web Panel & Telegram SOCKS5 on the Minecraft server port (Aternos, Magmanode, Pterodactyl, etc.)
+#   "separate-port" - Runs a standalone Netty server on the configured port below
 #   "auto"          - Attempts separate-port if port differs from server-port; falls back to same-port on bind failure
 mode: "same-port"
 
@@ -13,24 +13,25 @@ path: "/ws"
 # VLESS client UUID v4 (leave empty to auto-generate and save on first startup; also used as Web Panel access key)
 uuid: ""
 
-# Public host/domain for the direct VLESS URI ("auto" detects public IPv4 asynchronously on startup)
+# Public host/domain for the direct VLESS URI & Telegram Proxy ("auto" detects public IPv4 asynchronously on startup)
 host: "auto"
 
-# Optional clean CDN/server address for the URI (@<address>:<port>). Leave empty to use 'host'.
+# Optional clean CDN/server address for the VLESS URI (@<address>:<port>). Leave empty to use 'host'.
 address: ""
 
-# Enable embedded Web Panel on "/" and "/panel"
+# Enable embedded Obsidian Web Panel on "/" and "/panel"
 web-panel: true
 
 # Automatically download/run Cloudflare Quick Tunnel (trycloudflare.com) over HTTP/2 with auto-reconnect
 trycloudflare: true
 
-# Default outbound ProxyIP (CMLiussss public ProxyIP)
+# Default outbound ProxyIP or real outbound SOCKS5/HTTP proxy:
+#   Examples: "ProxyIP.CMLiussss.net:443", "socks5://user:pass@host:1080", "http://host:8080"
 proxyip: "ProxyIP.CMLiussss.net:443"
 
 # ProxyIP routing mode:
-#   "fallback" (Recommended for CMLiussss) - Connect directly first; retry via proxyip if direct connection fails
-#   "always"   - Try proxyip first (falling back to direct if proxyip rejects/fails)
+#   "fallback" - Connect directly first; retry via proxyip if direct connection fails
+#   "always"   - Try proxyip / SOCKS5 / HTTP proxy first (with automatic first-byte replay to direct if rejected)
 proxyip-mode: "fallback"
 
 # Built-in CMLiussss ProxyIP presets selectable from the Web Panel
@@ -44,6 +45,12 @@ proxyip-presets:
   - "ProxyIP.GB.CMLiussss.net:443"
   - "ProxyIP.KR.CMLiussss.net:443"
   - "ProxyIP.Oracle.CMLiussss.net:443"
+
+# Embedded Telegram SOCKS5 Proxy (authenticated RFC 1929, multiplexed on the same port)
+telegram-proxy:
+  enabled: true
+  username: "vlessws"
+  password: ""
 
 # Enable if your direct host is fronted by your own TLS reverse proxy on port 443
 tls: false

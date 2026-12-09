@@ -139,6 +139,33 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
             return;
         }
 
+        if (HttpMethod.POST.equals(req.getMethod()) && "/api/telegram".equals(basePath)) {
+            if (!isAuthorized(req, query, cfg)) {
+                sendText(ctx, HttpResponseStatus.UNAUTHORIZED, "application/json; charset=UTF-8", "{\"error\":\"Invalid UUID key\"}");
+                return;
+            }
+            String body = req.content().toString(StandardCharsets.UTF_8);
+            String enabledRaw = extractParam(body, "enabled");
+            String newUser = extractParam(body, "user");
+            String newPass = extractParam(body, "pass");
+            final boolean finalEnabled = enabledRaw != null ? "true".equalsIgnoreCase(enabledRaw) : cfg.isTelegramProxyEnabled();
+            final String finalUser = (newUser != null && !newUser.trim().isEmpty()) ? newUser.trim() : cfg.getTelegramUser();
+            final String finalPass = (newPass != null && !newPass.trim().isEmpty()) ? newPass.trim() : cfg.getTelegramPass();
+            if (finalUser.length() > 64 || finalPass.length() > 64) {
+                sendText(ctx, HttpResponseStatus.BAD_REQUEST, "application/json; charset=UTF-8", "{\"error\":\"Credentials too long\"}");
+                return;
+            }
+            cfg.saveTelegramProxy(finalEnabled, finalUser, finalPass);
+            Bukkit.getScheduler().runTask(plugin, new Runnable() {
+                @Override
+                public void run() {
+                    cfg.saveTelegramProxy(finalEnabled, finalUser, finalPass);
+                }
+            });
+            sendText(ctx, HttpResponseStatus.OK, "application/json; charset=UTF-8", buildStatusJson(cfg));
+            return;
+        }
+
         if (HttpMethod.POST.equals(req.getMethod()) && "/api/tunnel/restart".equals(basePath)) {
             if (!isAuthorized(req, query, cfg)) {
                 sendText(ctx, HttpResponseStatus.UNAUTHORIZED, "application/json; charset=UTF-8", "{\"error\":\"Invalid UUID key\"}");
@@ -187,11 +214,15 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
         String tunnelHost = (cf != null && cf.isConnected()) ? cf.getTunnelHost() : "";
         String tunnelStatus = (cf != null) ? cf.getStatusMessage() : "Disabled";
 
-        String directUri = cfg.buildVlessUri(plugin.getActivePort());
+        int activePort = plugin.getActivePort();
+        String directUri = cfg.buildVlessUri(activePort);
         String tunnelUri = !tunnelHost.isEmpty() ? cfg.buildTunnelVlessUri(tunnelHost) : "";
         String subUrl = !tunnelUrl.isEmpty()
                 ? (tunnelUrl + "/sub?key=" + cfg.getUuid().toString())
-                : ("http://" + cfg.getEffectiveHost() + ":" + plugin.getActivePort() + "/sub?key=" + cfg.getUuid().toString());
+                : ("http://" + cfg.getEffectiveHost() + ":" + activePort + "/sub?key=" + cfg.getUuid().toString());
+
+        String tgLink = cfg.buildTelegramSocksLink(activePort);
+        String tgHttpsLink = cfg.buildTelegramHttpsLink(activePort);
 
         StringBuilder presetsJson = new StringBuilder("[");
         List<String> presets = cfg.getProxyIpPresets();
@@ -205,7 +236,7 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
 
         return "{"
                 + "\"mode\":\"" + escapeJson(plugin.getActiveMode()) + "\","
-                + "\"port\":" + plugin.getActivePort() + ","
+                + "\"port\":" + activePort + ","
                 + "\"host\":\"" + escapeJson(cfg.getEffectiveHost()) + "\","
                 + "\"path\":\"" + escapeJson(cfg.getPath()) + "\","
                 + "\"uuid\":\"" + escapeJson(cfg.getUuid().toString()) + "\","
@@ -217,6 +248,11 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
                 + "\"directUri\":\"" + escapeJson(directUri) + "\","
                 + "\"tunnelUri\":\"" + escapeJson(tunnelUri) + "\","
                 + "\"subUrl\":\"" + escapeJson(subUrl) + "\","
+                + "\"tgEnabled\":" + cfg.isTelegramProxyEnabled() + ","
+                + "\"tgUser\":\"" + escapeJson(cfg.getTelegramUser()) + "\","
+                + "\"tgPass\":\"" + escapeJson(cfg.getTelegramPass()) + "\","
+                + "\"tgLink\":\"" + escapeJson(tgLink) + "\","
+                + "\"tgHttpsLink\":\"" + escapeJson(tgHttpsLink) + "\","
                 + "\"presets\":" + presetsJson.toString()
                 + "}";
     }

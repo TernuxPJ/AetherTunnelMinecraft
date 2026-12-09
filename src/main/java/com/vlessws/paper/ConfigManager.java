@@ -14,6 +14,7 @@ import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,6 +26,7 @@ public class ConfigManager {
 
     private static final String PRIMARY_IP_SERVICE = "https://api.ipify.org";
     private static final String FALLBACK_IP_SERVICE = "https://ifconfig.me/ip";
+    private static final String PASS_ALPHABET = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private static final List<String> DEFAULT_CMLIUSSSS_PROXIES = Arrays.asList(
             "ProxyIP.CMLiussss.net:443",
@@ -56,6 +58,11 @@ public class ConfigManager {
     private volatile boolean tls = false;
     private volatile String remark = "Paper189-WS";
 
+    // Embedded Telegram SOCKS5 Proxy settings
+    private volatile boolean telegramProxyEnabled = true;
+    private volatile String telegramUser = "vlessws";
+    private volatile String telegramPass = "";
+
     public ConfigManager(VlessWsPlugin plugin) {
         this.plugin = plugin;
     }
@@ -65,6 +72,7 @@ public class ConfigManager {
         plugin.reloadConfig();
 
         FileConfiguration cfg = plugin.getConfig();
+        boolean dirty = false;
 
         String rawMode = cfg.getString("mode", "same-port");
         if (rawMode == null) {
@@ -106,7 +114,7 @@ public class ConfigManager {
         if (parsedUuid == null) {
             parsedUuid = UUID.randomUUID();
             cfg.set("uuid", parsedUuid.toString());
-            plugin.saveConfig();
+            dirty = true;
             plugin.getLogger().info("Generated new VLESS UUID: " + parsedUuid.toString());
         }
         this.uuid = parsedUuid;
@@ -156,6 +164,25 @@ public class ConfigManager {
         String rawRemark = cfg.getString("remark", "Paper189-WS");
         this.remark = (rawRemark == null || rawRemark.trim().isEmpty()) ? "Paper189-WS" : rawRemark.trim();
 
+        // Telegram SOCKS5 Proxy settings
+        this.telegramProxyEnabled = cfg.getBoolean("telegram-proxy.enabled", true);
+        String rawTgUser = cfg.getString("telegram-proxy.username", "vlessws");
+        this.telegramUser = (rawTgUser == null || rawTgUser.trim().isEmpty()) ? "vlessws" : rawTgUser.trim();
+        String rawTgPass = cfg.getString("telegram-proxy.password", "");
+        if (rawTgPass == null || rawTgPass.trim().isEmpty()) {
+            rawTgPass = generateRandomPassword(14);
+            cfg.set("telegram-proxy.enabled", this.telegramProxyEnabled);
+            cfg.set("telegram-proxy.username", this.telegramUser);
+            cfg.set("telegram-proxy.password", rawTgPass);
+            dirty = true;
+            plugin.getLogger().info("Generated Telegram Proxy credentials: user=" + this.telegramUser);
+        }
+        this.telegramPass = rawTgPass.trim();
+
+        if (dirty) {
+            plugin.saveConfig();
+        }
+
         if ("auto".equalsIgnoreCase(this.configuredHost)) {
             detectPublicIpAsync();
         } else {
@@ -179,6 +206,29 @@ public class ConfigManager {
 
     public void saveProxyIp(String newProxyIp) {
         saveProxyIp(newProxyIp, null);
+    }
+
+    public synchronized void saveTelegramProxy(boolean enabled, String user, String pass) {
+        this.telegramProxyEnabled = enabled;
+        if (user != null && !user.trim().isEmpty()) {
+            this.telegramUser = user.trim();
+        }
+        if (pass != null && !pass.trim().isEmpty()) {
+            this.telegramPass = pass.trim();
+        }
+        plugin.getConfig().set("telegram-proxy.enabled", this.telegramProxyEnabled);
+        plugin.getConfig().set("telegram-proxy.username", this.telegramUser);
+        plugin.getConfig().set("telegram-proxy.password", this.telegramPass);
+        plugin.saveConfig();
+    }
+
+    private static String generateRandomPassword(int length) {
+        SecureRandom rng = new SecureRandom();
+        StringBuilder sb = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            sb.append(PASS_ALPHABET.charAt(rng.nextInt(PASS_ALPHABET.length())));
+        }
+        return sb.toString();
     }
 
     private void detectPublicIpAsync() {
@@ -294,6 +344,24 @@ public class ConfigManager {
         return sb.toString();
     }
 
+    public String buildTelegramSocksLink(int activePort) {
+        String host = getEffectiveHost();
+        int p = activePort > 0 ? activePort : Bukkit.getPort();
+        return "tg://socks?server=" + urlEncode(host)
+                + "&port=" + p
+                + "&user=" + urlEncode(telegramUser)
+                + "&pass=" + urlEncode(telegramPass);
+    }
+
+    public String buildTelegramHttpsLink(int activePort) {
+        String host = getEffectiveHost();
+        int p = activePort > 0 ? activePort : Bukkit.getPort();
+        return "https://t.me/socks?server=" + urlEncode(host)
+                + "&port=" + p
+                + "&user=" + urlEncode(telegramUser)
+                + "&pass=" + urlEncode(telegramPass);
+    }
+
     public File writeLatestFile(String fileName, String content) throws IOException {
         File dataFolder = plugin.getDataFolder();
         if (!dataFolder.exists() && !dataFolder.mkdirs()) {
@@ -381,5 +449,17 @@ public class ConfigManager {
 
     public String getRemark() {
         return remark;
+    }
+
+    public boolean isTelegramProxyEnabled() {
+        return telegramProxyEnabled;
+    }
+
+    public String getTelegramUser() {
+        return telegramUser;
+    }
+
+    public String getTelegramPass() {
+        return telegramPass;
     }
 }

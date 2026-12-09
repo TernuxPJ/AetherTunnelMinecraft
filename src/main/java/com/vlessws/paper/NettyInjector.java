@@ -25,7 +25,7 @@ public class NettyInjector {
 
     private static final String SERVER_HOOK_NAME = "vless_ws_server_hook";
     private static final String CHILD_INIT_NAME = "vless_ws_child_init";
-    private static final String SNIFFER_NAME = "vless_ws_http_sniffer";
+    private static final String SNIFFER_NAME = "vless_ws_protocol_sniffer";
 
     private final VlessWsPlugin plugin;
     private final ChannelGroup activeChannels;
@@ -207,7 +207,34 @@ public class NettyInjector {
             int idx = in.readerIndex();
             byte b0 = in.getByte(idx);
 
-            // Fast-path: immediately pass through non-HTTP packets (including 1-2 byte legacy Minecraft pings)
+            // 1. Check Telegram SOCKS5 Proxy greeting (0x05 <nmethods 1..4> <methods...>)
+            if (b0 == 0x05 && plugin.getConfigManager().isTelegramProxyEnabled()) {
+                if (readable < 3) {
+                    return;
+                }
+                int nMethods = in.getUnsignedByte(idx + 1);
+                if (nMethods >= 1 && nMethods <= 4) {
+                    if (readable < 2 + nMethods) {
+                        return;
+                    }
+                    boolean validMethods = true;
+                    for (int i = 0; i < nMethods; i++) {
+                        int m = in.getUnsignedByte(idx + 2 + i);
+                        if (m != 0x00 && m != 0x01 && m != 0x02) {
+                            validMethods = false;
+                            break;
+                        }
+                    }
+                    if (validMethods) {
+                        switchToTelegramSocks5Pipeline(ctx);
+                        return;
+                    }
+                }
+                ctx.pipeline().remove(this);
+                return;
+            }
+
+            // 2. Fast-path: immediately pass through non-HTTP packets (Minecraft 1.8.8 handshakes & legacy pings)
             if (b0 != 'G' && b0 != 'P' && b0 != 'H') {
                 ctx.pipeline().remove(this);
                 return;
@@ -232,16 +259,19 @@ public class NettyInjector {
             }
         }
 
-        private void switchToWebSocketPipeline(ChannelHandlerContext ctx) {
+        private void clearPipelineExceptSelf(ChannelHandlerContext ctx) {
             ChannelPipeline pipeline = ctx.pipeline();
             String selfName = ctx.name();
-
             for (String name : new ArrayList<String>(pipeline.names())) {
                 if (!name.equals(selfName) && pipeline.get(name) != null) {
                     pipeline.remove(name);
                 }
             }
+        }
 
+        private void switchToWebSocketPipeline(ChannelHandlerContext ctx) {
+            clearPipelineExceptSelf(ctx);
+            ChannelPipeline pipeline = ctx.pipeline();
             ConfigManager cfg = plugin.getConfigManager();
             pipeline.addLast("idle-state", new IdleStateHandler(0, 0, 300));
             pipeline.addLast("http-codec", new HttpServerCodec());
@@ -249,6 +279,14 @@ public class NettyInjector {
             pipeline.addLast("web-panel-router", new WebPanelHandler(plugin));
             pipeline.addLast("ws-protocol", new WebSocketServerProtocolHandler(cfg.getPath(), null, false, 65536));
             pipeline.addLast("vless-handler", new VlessWebSocketHandler(cfg, activeChannels));
+            pipeline.remove(this);
+        }
+
+        private void switchToTelegramSocks5Pipeline(ChannelHandlerContext ctx) {
+            clearPipelineExceptSelf(ctx);
+            ChannelPipeline pipeline = ctx.pipeline();
+            pipeline.addLast("idle-state", new IdleStateHandler(0, 0, 300));
+            pipeline.addLast("tg-socks5", new TelegramSocks5Handler(plugin.getConfigManager(), activeChannels));
             pipeline.remove(this);
         }
     }
