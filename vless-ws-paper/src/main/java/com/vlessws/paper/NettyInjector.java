@@ -1,0 +1,262 @@
+package com.vlessws.paper;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelFuture;
+import io.netty.channel.ChannelHandler;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.ChannelInitializer;
+import io.netty.channel.ChannelPipeline;
+import io.netty.channel.group.ChannelGroup;
+import io.netty.handler.codec.ByteToMessageDecoder;
+import io.netty.handler.codec.http.HttpObjectAggregator;
+import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import org.bukkit.Bukkit;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+
+public class NettyInjector {
+
+    private static final String SERVER_HOOK_NAME = "vless_ws_server_hook";
+    private static final String CHILD_INIT_NAME = "vless_ws_child_init";
+    private static final String SNIFFER_NAME = "vless_ws_http_sniffer";
+
+    private final VlessWsPlugin plugin;
+    private final String wsPath;
+    private final byte[] uuidBytes;
+    private final ChannelGroup activeChannels;
+    private final List<Channel> hookedServerChannels = new ArrayList<Channel>();
+
+    public NettyInjector(VlessWsPlugin plugin, String wsPath, byte[] uuidBytes, ChannelGroup activeChannels) {
+        this.plugin = plugin;
+        this.wsPath = wsPath;
+        this.uuidBytes = uuidBytes;
+        this.activeChannels = activeChannels;
+    }
+
+    @SuppressWarnings("unchecked")
+    public boolean inject() {
+        try {
+            Object craftServer = Bukkit.getServer();
+            Method getServerMethod = craftServer.getClass().getMethod("getServer");
+            Object minecraftServer = getServerMethod.invoke(craftServer);
+            if (minecraftServer == null) {
+                plugin.getLogger().severe("Could not obtain MinecraftServer instance.");
+                return false;
+            }
+
+            Object serverConnection = resolveServerConnection(minecraftServer);
+            if (serverConnection == null) {
+                plugin.getLogger().severe("Could not locate NMS ServerConnection.");
+                return false;
+            }
+
+            List<ChannelFuture> channelFutures = findChannelFutureList(serverConnection);
+            if (channelFutures == null || channelFutures.isEmpty()) {
+                plugin.getLogger().severe("No active Netty ChannelFuture instances found in ServerConnection.");
+                return false;
+            }
+
+            ServerChannelAcceptorHook hook = new ServerChannelAcceptorHook(wsPath, uuidBytes, activeChannels);
+            int injectedCount = 0;
+
+            synchronized (channelFutures) {
+                for (ChannelFuture future : channelFutures) {
+                    if (future == null) {
+                        continue;
+                    }
+                    Channel serverChannel = future.channel();
+                    if (serverChannel == null || !serverChannel.isOpen()) {
+                        continue;
+                    }
+                    ChannelPipeline pipeline = serverChannel.pipeline();
+                    if (pipeline.get(SERVER_HOOK_NAME) != null) {
+                        pipeline.remove(SERVER_HOOK_NAME);
+                    }
+                    pipeline.addFirst(SERVER_HOOK_NAME, hook);
+                    hookedServerChannels.add(serverChannel);
+                    injectedCount++;
+                }
+            }
+
+            if (injectedCount == 0) {
+                plugin.getLogger().severe("Found ServerConnection futures, but none had an open server Channel.");
+                return false;
+            }
+
+            return true;
+        } catch (Exception e) {
+            plugin.getLogger().severe("Failed to inject Netty sniffer into ServerConnection: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public void detach() {
+        for (Channel serverChannel : hookedServerChannels) {
+            if (serverChannel == null) {
+                continue;
+            }
+            try {
+                ChannelPipeline pipeline = serverChannel.pipeline();
+                if (pipeline.get(SERVER_HOOK_NAME) != null) {
+                    pipeline.remove(SERVER_HOOK_NAME);
+                }
+            } catch (Exception ignored) {
+                // Channel may already be closed during server shutdown
+            }
+        }
+        hookedServerChannels.clear();
+    }
+
+    private Object resolveServerConnection(Object minecraftServer) throws Exception {
+        Class<?> mcServerClass = minecraftServer.getClass();
+        while (mcServerClass != null && mcServerClass != Object.class) {
+            try {
+                Method method = mcServerClass.getDeclaredMethod("getServerConnection");
+                method.setAccessible(true);
+                Object result = method.invoke(minecraftServer);
+                if (result != null) {
+                    return result;
+                }
+            } catch (NoSuchMethodException ignored) {
+                // Continue scanning superclasses
+            }
+
+            for (Field field : mcServerClass.getDeclaredFields()) {
+                if (field.getType().getSimpleName().equals("ServerConnection")) {
+                    field.setAccessible(true);
+                    Object value = field.get(minecraftServer);
+                    if (value != null) {
+                        return value;
+                    }
+                }
+            }
+            mcServerClass = mcServerClass.getSuperclass();
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<ChannelFuture> findChannelFutureList(Object serverConnection) throws IllegalAccessException {
+        Class<?> scClass = serverConnection.getClass();
+        while (scClass != null && scClass != Object.class) {
+            for (Field field : scClass.getDeclaredFields()) {
+                if (!List.class.isAssignableFrom(field.getType())) {
+                    continue;
+                }
+                field.setAccessible(true);
+                Object value = field.get(serverConnection);
+                if (!(value instanceof List)) {
+                    continue;
+                }
+                List<?> list = (List<?>) value;
+                synchronized (list) {
+                    if (!list.isEmpty() && list.get(0) instanceof ChannelFuture) {
+                        return (List<ChannelFuture>) list;
+                    }
+                }
+            }
+            scClass = scClass.getSuperclass();
+        }
+        return null;
+    }
+
+    @ChannelHandler.Sharable
+    private static final class ServerChannelAcceptorHook extends ChannelInboundHandlerAdapter {
+
+        private final String wsPath;
+        private final byte[] uuidBytes;
+        private final ChannelGroup activeChannels;
+
+        private ServerChannelAcceptorHook(String wsPath, byte[] uuidBytes, ChannelGroup activeChannels) {
+            this.wsPath = wsPath;
+            this.uuidBytes = uuidBytes;
+            this.activeChannels = activeChannels;
+        }
+
+        @Override
+        public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+            if (msg instanceof Channel) {
+                Channel child = (Channel) msg;
+                child.pipeline().addFirst(CHILD_INIT_NAME, new ChannelInitializer<Channel>() {
+                    @Override
+                    protected void initChannel(Channel ch) {
+                        ch.pipeline().addFirst(SNIFFER_NAME, new ProtocolSnifferDecoder(wsPath, uuidBytes, activeChannels));
+                    }
+                });
+            }
+            ctx.fireChannelRead(msg);
+        }
+    }
+
+    private static final class ProtocolSnifferDecoder extends ByteToMessageDecoder {
+
+        private final String wsPath;
+        private final byte[] uuidBytes;
+        private final ChannelGroup activeChannels;
+
+        private ProtocolSnifferDecoder(String wsPath, byte[] uuidBytes, ChannelGroup activeChannels) {
+            this.wsPath = wsPath;
+            this.uuidBytes = uuidBytes;
+            this.activeChannels = activeChannels;
+        }
+
+        @Override
+        protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) {
+            int readable = in.readableBytes();
+            if (readable < 1) {
+                return;
+            }
+
+            int idx = in.readerIndex();
+            byte b0 = in.getByte(idx);
+
+            // Fast-path: immediately pass through non-HTTP packets (including 1-2 byte legacy Minecraft pings)
+            if (b0 != 'G' && b0 != 'P' && b0 != 'H') {
+                ctx.pipeline().remove(this);
+                return;
+            }
+
+            if (readable < 4) {
+                return;
+            }
+
+            byte b1 = in.getByte(idx + 1);
+            byte b2 = in.getByte(idx + 2);
+            byte b3 = in.getByte(idx + 3);
+
+            boolean isHttp = (b0 == 'G' && b1 == 'E' && b2 == 'T' && b3 == ' ')
+                    || (b0 == 'P' && b1 == 'O' && b2 == 'S' && b3 == 'T')
+                    || (b0 == 'H' && b1 == 'E' && b2 == 'A' && b3 == 'D');
+
+            if (isHttp) {
+                switchToWebSocketPipeline(ctx);
+            } else {
+                ctx.pipeline().remove(this);
+            }
+        }
+
+        private void switchToWebSocketPipeline(ChannelHandlerContext ctx) {
+            ChannelPipeline pipeline = ctx.pipeline();
+            String selfName = ctx.name();
+
+            for (String name : new ArrayList<String>(pipeline.names())) {
+                if (!name.equals(selfName) && pipeline.get(name) != null) {
+                    pipeline.remove(name);
+                }
+            }
+
+            pipeline.addLast("http-codec", new HttpServerCodec());
+            pipeline.addLast("http-aggregator", new HttpObjectAggregator(65536));
+            pipeline.addLast("ws-path-validator", new VlessWebSocketHandler.HttpPathValidationHandler(wsPath));
+            pipeline.addLast("ws-protocol", new WebSocketServerProtocolHandler(wsPath, null, false, 65536));
+            pipeline.addLast("vless-handler", new VlessWebSocketHandler(uuidBytes, activeChannels));
+            pipeline.remove(this);
+        }
+    }
+}

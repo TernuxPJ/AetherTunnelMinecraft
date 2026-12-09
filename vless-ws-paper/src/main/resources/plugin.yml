@@ -1,0 +1,15 @@
+name: VlessWS
+version: 1.0.0
+main: com.vlessws.paper.VlessWsPlugin
+description: Universal embedded VLESS-over-WebSocket server for PaperSpigot 1.8.8
+author: VlessWS
+commands:
+  config:
+    description: Displays the VLESS URI, reloads the server, or checks status.
+    usage: /config [reload|status]
+    permission: wsconfig.admin
+    permission-message: "&cYou do not have permission to use this command."
+permissions:
+  wsconfig.admin:
+    description: Allows viewing VLESS configuration, status, and reloading the plugin.
+    default: op

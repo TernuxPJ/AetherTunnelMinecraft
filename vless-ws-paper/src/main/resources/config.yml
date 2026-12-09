@@ -1,0 +1,23 @@
+# Networking mode:
+#   "same-port"     - Multiplexes WebSocket traffic on the Minecraft server port (works on Aternos, Magmanode, Pterodactyl, etc.)
+#   "separate-port" - Runs a standalone Netty WebSocket server on the configured port below
+#   "auto"          - Attempts separate-port if port differs from server-port; falls back to same-port on bind failure
+mode: "same-port"
+
+# Listening port used in "separate-port" and "auto" modes (ignored in "same-port", which uses Bukkit.getPort())
+port: 8080
+
+# WebSocket endpoint path (strictly validated on HTTP upgrade handshake)
+path: "/ws"
+
+# VLESS client UUID v4 (leave empty to auto-generate and save on first startup)
+uuid: ""
+
+# Public host/domain for the generated VLESS URI ("auto" detects public IPv4 asynchronously on startup)
+host: "auto"
+
+# Enable if traffic is fronted by a TLS reverse proxy (e.g., Cloudflare/Nginx on port 443)
+tls: false
+
+# Remark / label appended to the VLESS URI
+remark: "Paper189-WS"

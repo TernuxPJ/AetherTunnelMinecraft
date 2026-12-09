@@ -1,0 +1,48 @@
+name: Build VlessWS Plugin
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build with Maven (Java 8)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "8"
+          cache: "maven"
+
+      - name: Build JAR with Maven
+        run: mvn -B clean package
+
+      - name: Verify built JAR
+        run: ls -lh target/VlessWS-*.jar
+
+      - name: Upload Plugin Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VlessWS-Paper188-JAR
+          path: target/VlessWS-*.jar
+          if-no-files-found: error
+
+      - name: Create GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/VlessWS-*.jar
+          generate_release_notes: true
