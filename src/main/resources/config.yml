@@ -1,22 +1,51 @@
 # Networking mode:
-#   "same-port"     - Multiplexes WebSocket traffic on the Minecraft server port (works on Aternos, Magmanode, Pterodactyl, etc.)
-#   "separate-port" - Runs a standalone Netty WebSocket server on the configured port below
+#   "same-port"     - Multiplexes WebSocket + Web Panel on the Minecraft server port (works on Aternos, Magmanode, Pterodactyl, etc.)
+#   "separate-port" - Runs a standalone Netty HTTP/WebSocket server on the configured port below
 #   "auto"          - Attempts separate-port if port differs from server-port; falls back to same-port on bind failure
 mode: "same-port"
 
 # Listening port used in "separate-port" and "auto" modes (ignored in "same-port", which uses Bukkit.getPort())
 port: 8080
 
-# WebSocket endpoint path (strictly validated on HTTP upgrade handshake)
+# WebSocket endpoint path (base path strictly validated on WS upgrade; supports ?proxyip=host:port)
 path: "/ws"
 
-# VLESS client UUID v4 (leave empty to auto-generate and save on first startup)
+# VLESS client UUID v4 (leave empty to auto-generate and save on first startup; also used as Web Panel access key)
 uuid: ""
 
-# Public host/domain for the generated VLESS URI ("auto" detects public IPv4 asynchronously on startup)
+# Public host/domain for the direct VLESS URI ("auto" detects public IPv4 asynchronously on startup)
 host: "auto"
 
-# Enable if traffic is fronted by a TLS reverse proxy (e.g., Cloudflare/Nginx on port 443)
+# Optional clean CDN/server address for the URI (@<address>:<port>). Leave empty to use 'host'.
+address: ""
+
+# Enable embedded Web Panel on "/" and "/panel"
+web-panel: true
+
+# Automatically download/run Cloudflare Quick Tunnel (trycloudflare.com) to host the Web Panel & VLESS WS over HTTPS
+trycloudflare: true
+
+# Default outbound ProxyIP (CMLiussss public ProxyIP)
+proxyip: "ProxyIP.CMLiussss.net:443"
+
+# ProxyIP routing mode:
+#   "fallback" - Connect directly to target first; retry via proxyip only if direct connection fails
+#   "always"   - Route all outbound TCP traffic through proxyip whenever proxyip is set
+proxyip-mode: "fallback"
+
+# Built-in CMLiussss ProxyIP presets selectable from the Web Panel
+proxyip-presets:
+  - "ProxyIP.CMLiussss.net:443"
+  - "ProxyIP.US.CMLiussss.net:443"
+  - "ProxyIP.SG.CMLiussss.net:443"
+  - "ProxyIP.JP.CMLiussss.net:443"
+  - "ProxyIP.HK.CMLiussss.net:443"
+  - "ProxyIP.DE.CMLiussss.net:443"
+  - "ProxyIP.GB.CMLiussss.net:443"
+  - "ProxyIP.KR.CMLiussss.net:443"
+  - "ProxyIP.Oracle.CMLiussss.net:443"
+
+# Enable if your direct host is fronted by your own TLS reverse proxy on port 443
 tls: false
 
 # Remark / label appended to the VLESS URI

@@ -14,6 +14,10 @@ import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -21,6 +25,18 @@ public class ConfigManager {
 
     private static final String PRIMARY_IP_SERVICE = "https://api.ipify.org";
     private static final String FALLBACK_IP_SERVICE = "https://ifconfig.me/ip";
+
+    private static final List<String> DEFAULT_CMLIUSSSS_PROXIES = Arrays.asList(
+            "ProxyIP.CMLiussss.net:443",
+            "ProxyIP.US.CMLiussss.net:443",
+            "ProxyIP.SG.CMLiussss.net:443",
+            "ProxyIP.JP.CMLiussss.net:443",
+            "ProxyIP.HK.CMLiussss.net:443",
+            "ProxyIP.DE.CMLiussss.net:443",
+            "ProxyIP.GB.CMLiussss.net:443",
+            "ProxyIP.KR.CMLiussss.net:443",
+            "ProxyIP.Oracle.CMLiussss.net:443"
+    );
 
     private final VlessWsPlugin plugin;
 
@@ -31,6 +47,12 @@ public class ConfigManager {
     private volatile byte[] uuidBytes;
     private volatile String configuredHost = "auto";
     private volatile String detectedHost = "127.0.0.1";
+    private volatile String address = "";
+    private volatile boolean webPanelEnabled = true;
+    private volatile boolean tryCloudflareEnabled = true;
+    private volatile String proxyIp = "ProxyIP.CMLiussss.net:443";
+    private volatile String proxyIpMode = "fallback";
+    private volatile List<String> proxyIpPresets = new ArrayList<String>(DEFAULT_CMLIUSSSS_PROXIES);
     private volatile boolean tls = false;
     private volatile String remark = "Paper189-WS";
 
@@ -96,6 +118,39 @@ public class ConfigManager {
         }
         this.configuredHost = rawHost.trim();
 
+        String rawAddress = cfg.getString("address", "");
+        this.address = rawAddress == null ? "" : rawAddress.trim();
+
+        this.webPanelEnabled = cfg.getBoolean("web-panel", true);
+        this.tryCloudflareEnabled = cfg.getBoolean("trycloudflare", true);
+
+        String rawProxyIp = cfg.getString("proxyip", "ProxyIP.CMLiussss.net:443");
+        this.proxyIp = rawProxyIp == null ? "" : rawProxyIp.trim();
+
+        String rawProxyMode = cfg.getString("proxyip-mode", "fallback");
+        if (rawProxyMode == null) {
+            rawProxyMode = "fallback";
+        }
+        rawProxyMode = rawProxyMode.trim().toLowerCase(Locale.ROOT);
+        if (!"fallback".equals(rawProxyMode) && !"always".equals(rawProxyMode)) {
+            plugin.getLogger().warning("Invalid proxyip-mode '" + rawProxyMode + "' in config.yml. Defaulting to 'fallback'.");
+            rawProxyMode = "fallback";
+        }
+        this.proxyIpMode = rawProxyMode;
+
+        List<String> loadedPresets = cfg.getStringList("proxyip-presets");
+        if (loadedPresets == null || loadedPresets.isEmpty()) {
+            this.proxyIpPresets = new ArrayList<String>(DEFAULT_CMLIUSSSS_PROXIES);
+        } else {
+            List<String> cleaned = new ArrayList<String>();
+            for (String item : loadedPresets) {
+                if (item != null && !item.trim().isEmpty()) {
+                    cleaned.add(item.trim());
+                }
+            }
+            this.proxyIpPresets = cleaned.isEmpty() ? new ArrayList<String>(DEFAULT_CMLIUSSSS_PROXIES) : cleaned;
+        }
+
         this.tls = cfg.getBoolean("tls", false);
 
         String rawRemark = cfg.getString("remark", "Paper189-WS");
@@ -106,6 +161,24 @@ public class ConfigManager {
         } else {
             this.detectedHost = this.configuredHost;
         }
+    }
+
+    public synchronized void saveProxyIp(String newProxyIp, String newMode) {
+        String normalized = newProxyIp == null ? "" : newProxyIp.trim();
+        this.proxyIp = normalized;
+        plugin.getConfig().set("proxyip", normalized);
+        if (newMode != null) {
+            String m = newMode.trim().toLowerCase(Locale.ROOT);
+            if ("fallback".equals(m) || "always".equals(m)) {
+                this.proxyIpMode = m;
+                plugin.getConfig().set("proxyip-mode", m);
+            }
+        }
+        plugin.saveConfig();
+    }
+
+    public void saveProxyIp(String newProxyIp) {
+        saveProxyIp(newProxyIp, null);
     }
 
     private void detectPublicIpAsync() {
@@ -184,30 +257,56 @@ public class ConfigManager {
 
     public String buildVlessUri(int activePort) {
         String host = getEffectiveHost();
-        String authorityHost = (host.contains(":") && !host.startsWith("[")) ? ("[" + host + "]") : host;
+        String serverAddr = (address != null && !address.isEmpty()) ? address : host;
         int publicPort = tls ? 443 : (activePort > 0 ? activePort : Bukkit.getPort());
-        String security = tls ? "tls" : "none";
-        String encodedPath = urlEncode(path);
-        String encodedRemark = urlEncode(remark);
-
-        return "vless://" + uuid.toString()
-                + "@" + authorityHost + ":" + publicPort
-                + "?encryption=none"
-                + "&security=" + security
-                + "&type=ws"
-                + "&host=" + host
-                + "&path=" + encodedPath
-                + "#" + encodedRemark;
+        return buildCustomVlessUri(serverAddr, host, publicPort, tls, proxyIp, remark);
     }
 
-    public File writeLatestConfigFile(String uri) throws IOException {
+    public String buildTunnelVlessUri(String tunnelHost) {
+        if (tunnelHost == null || tunnelHost.trim().isEmpty()) {
+            return "";
+        }
+        String cleanHost = tunnelHost.trim();
+        String serverAddr = (address != null && !address.isEmpty()) ? address : cleanHost;
+        return buildCustomVlessUri(serverAddr, cleanHost, 443, true, proxyIp, remark + "-CF");
+    }
+
+    public String buildCustomVlessUri(String serverAddr, String hostHeader, int publicPort, boolean useTls, String proxyParam, String nodeRemark) {
+        String authorityAddr = (serverAddr.contains(":") && !serverAddr.startsWith("[")) ? ("[" + serverAddr + "]") : serverAddr;
+        String security = useTls ? "tls" : "none";
+        String effectivePath = (proxyParam != null && !proxyParam.isEmpty())
+                ? (path + "?proxyip=" + proxyParam)
+                : path;
+        String encodedPath = urlEncode(effectivePath);
+        String encodedRemark = urlEncode(nodeRemark);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("vless://").append(uuid.toString())
+                .append("@").append(authorityAddr).append(":").append(publicPort)
+                .append("?encryption=none")
+                .append("&security=").append(security)
+                .append("&type=ws")
+                .append("&host=").append(hostHeader);
+        if (useTls) {
+            sb.append("&sni=").append(hostHeader);
+        }
+        sb.append("&path=").append(encodedPath)
+                .append("#").append(encodedRemark);
+        return sb.toString();
+    }
+
+    public File writeLatestFile(String fileName, String content) throws IOException {
         File dataFolder = plugin.getDataFolder();
         if (!dataFolder.exists() && !dataFolder.mkdirs()) {
             throw new IOException("Could not create plugin data directory: " + dataFolder.getAbsolutePath());
         }
-        File outFile = new File(dataFolder, "latest-config.txt");
-        Files.write(outFile.toPath(), (uri + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
+        File outFile = new File(dataFolder, fileName);
+        Files.write(outFile.toPath(), (content + System.lineSeparator()).getBytes(StandardCharsets.UTF_8));
         return outFile;
+    }
+
+    public File writeLatestConfigFile(String uri) throws IOException {
+        return writeLatestFile("latest-config.txt", uri);
     }
 
     private static String urlEncode(String input) {
@@ -247,6 +346,34 @@ public class ConfigManager {
 
     public String getEffectiveHost() {
         return "auto".equalsIgnoreCase(configuredHost) ? detectedHost : configuredHost;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public boolean isWebPanelEnabled() {
+        return webPanelEnabled;
+    }
+
+    public boolean isTryCloudflareEnabled() {
+        return tryCloudflareEnabled;
+    }
+
+    public String getProxyIp() {
+        return proxyIp;
+    }
+
+    public String getProxyIpMode() {
+        return proxyIpMode;
+    }
+
+    public boolean isProxyIpAlways() {
+        return "always".equalsIgnoreCase(proxyIpMode);
+    }
+
+    public List<String> getProxyIpPresets() {
+        return Collections.unmodifiableList(proxyIpPresets);
     }
 
     public boolean isTls() {

@@ -22,19 +22,15 @@ public class StandaloneWsServer {
 
     private final VlessWsPlugin plugin;
     private final int port;
-    private final String wsPath;
-    private final byte[] uuidBytes;
     private final ChannelGroup activeChannels;
 
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
     private Channel serverChannel;
 
-    public StandaloneWsServer(VlessWsPlugin plugin, int port, String wsPath, byte[] uuidBytes, ChannelGroup activeChannels) {
+    public StandaloneWsServer(VlessWsPlugin plugin, int port, ChannelGroup activeChannels) {
         this.plugin = plugin;
         this.port = port;
-        this.wsPath = wsPath;
-        this.uuidBytes = uuidBytes;
         this.activeChannels = activeChannels;
     }
 
@@ -54,12 +50,13 @@ public class StandaloneWsServer {
                     .childHandler(new ChannelInitializer<SocketChannel>() {
                         @Override
                         protected void initChannel(SocketChannel ch) {
+                            ConfigManager cfg = plugin.getConfigManager();
                             ChannelPipeline pipeline = ch.pipeline();
                             pipeline.addLast("http-codec", new HttpServerCodec());
                             pipeline.addLast("http-aggregator", new HttpObjectAggregator(65536));
-                            pipeline.addLast("ws-path-validator", new VlessWebSocketHandler.HttpPathValidationHandler(wsPath));
-                            pipeline.addLast("ws-protocol", new WebSocketServerProtocolHandler(wsPath, null, false, 65536));
-                            pipeline.addLast("vless-handler", new VlessWebSocketHandler(uuidBytes, activeChannels));
+                            pipeline.addLast("web-panel-router", new WebPanelHandler(plugin));
+                            pipeline.addLast("ws-protocol", new WebSocketServerProtocolHandler(cfg.getPath(), null, false, 65536));
+                            pipeline.addLast("vless-handler", new VlessWebSocketHandler(cfg, activeChannels));
                         }
                     });
 

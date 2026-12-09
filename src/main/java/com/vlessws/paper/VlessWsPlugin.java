@@ -12,6 +12,7 @@ public class VlessWsPlugin extends JavaPlugin {
     private ConfigManager configManager;
     private NettyInjector nettyInjector;
     private StandaloneWsServer standaloneWsServer;
+    private CloudflaredManager cloudflaredManager;
     private ChannelGroup activeChannels;
 
     private volatile String activeMode = "none";
@@ -22,6 +23,7 @@ public class VlessWsPlugin extends JavaPlugin {
         this.activeChannels = new DefaultChannelGroup(GlobalEventExecutor.INSTANCE);
         this.configManager = new ConfigManager(this);
         this.configManager.load();
+        this.cloudflaredManager = new CloudflaredManager(this);
 
         PluginCommand configCmd = getCommand("config");
         if (configCmd != null) {
@@ -30,6 +32,15 @@ public class VlessWsPlugin extends JavaPlugin {
             configCmd.setTabCompleter(executor);
         } else {
             getLogger().warning("Command /config could not be registered. Check plugin.yml.");
+        }
+
+        PluginCommand webCmd = getCommand("web");
+        if (webCmd != null) {
+            WebCommand webExecutor = new WebCommand(this);
+            webCmd.setExecutor(webExecutor);
+            webCmd.setTabCompleter(webExecutor);
+        } else {
+            getLogger().warning("Command /web could not be registered. Check plugin.yml.");
         }
 
         startNetworking();
@@ -48,15 +59,23 @@ public class VlessWsPlugin extends JavaPlugin {
         startNetworking();
     }
 
+    public synchronized void restartTunnel() {
+        if (cloudflaredManager != null) {
+            cloudflaredManager.stop();
+            if (configManager.isTryCloudflareEnabled() && activePort > 0) {
+                cloudflaredManager.startAsync(activePort);
+            }
+        }
+    }
+
     private synchronized void startNetworking() {
         String configuredMode = configManager.getMode();
         int configuredPort = configManager.getPort();
         int mcPort = Bukkit.getPort();
         String wsPath = configManager.getPath();
-        byte[] uuidBytes = configManager.getUuidBytes();
 
         if ("separate-port".equals(configuredMode)) {
-            if (startSeparatePort(configuredPort, wsPath, uuidBytes)) {
+            if (startSeparatePort(configuredPort)) {
                 this.activeMode = "separate-port";
                 this.activePort = configuredPort;
                 getLogger().info("Started in separate-port mode on port " + activePort + " (path: " + wsPath + ").");
@@ -69,16 +88,17 @@ public class VlessWsPlugin extends JavaPlugin {
             boolean triedSeparate = false;
             if (configuredPort > 0 && configuredPort <= 65535 && configuredPort != mcPort) {
                 triedSeparate = true;
-                if (startSeparatePort(configuredPort, wsPath, uuidBytes)) {
+                if (startSeparatePort(configuredPort)) {
                     this.activeMode = "separate-port";
                     this.activePort = configuredPort;
                     getLogger().info("Auto mode bound separate-port listener on port " + activePort + " (path: " + wsPath + ").");
+                    startTunnelIfEnabled();
                     return;
                 }
                 getLogger().warning("Auto mode could not bind port " + configuredPort + ". Falling back to same-port mode.");
             }
 
-            if (startSamePort(wsPath, uuidBytes)) {
+            if (startSamePort()) {
                 this.activeMode = "same-port";
                 this.activePort = mcPort;
                 if (!triedSeparate) {
@@ -92,7 +112,7 @@ public class VlessWsPlugin extends JavaPlugin {
                 getLogger().severe("Auto mode failed to initialize both separate-port and same-port listeners.");
             }
         } else {
-            if (startSamePort(wsPath, uuidBytes)) {
+            if (startSamePort()) {
                 this.activeMode = "same-port";
                 this.activePort = mcPort;
                 getLogger().info("Started in same-port mode on Minecraft port " + activePort + " (path: " + wsPath + ").");
@@ -102,10 +122,18 @@ public class VlessWsPlugin extends JavaPlugin {
                 getLogger().severe("Failed to inject into Paper/Spigot ServerConnection for same-port mode.");
             }
         }
+
+        startTunnelIfEnabled();
     }
 
-    private boolean startSeparatePort(int port, String wsPath, byte[] uuidBytes) {
-        StandaloneWsServer server = new StandaloneWsServer(this, port, wsPath, uuidBytes, activeChannels);
+    private void startTunnelIfEnabled() {
+        if (activePort > 0 && configManager.isTryCloudflareEnabled() && cloudflaredManager != null) {
+            cloudflaredManager.startAsync(activePort);
+        }
+    }
+
+    private boolean startSeparatePort(int port) {
+        StandaloneWsServer server = new StandaloneWsServer(this, port, activeChannels);
         if (server.start()) {
             this.standaloneWsServer = server;
             return true;
@@ -113,8 +141,8 @@ public class VlessWsPlugin extends JavaPlugin {
         return false;
     }
 
-    private boolean startSamePort(String wsPath, byte[] uuidBytes) {
-        NettyInjector injector = new NettyInjector(this, wsPath, uuidBytes, activeChannels);
+    private boolean startSamePort() {
+        NettyInjector injector = new NettyInjector(this, activeChannels);
         if (injector.inject()) {
             this.nettyInjector = injector;
             return true;
@@ -123,6 +151,9 @@ public class VlessWsPlugin extends JavaPlugin {
     }
 
     private synchronized void stopNetworking() {
+        if (cloudflaredManager != null) {
+            cloudflaredManager.stop();
+        }
         if (nettyInjector != null) {
             nettyInjector.detach();
             nettyInjector = null;
@@ -144,6 +175,10 @@ public class VlessWsPlugin extends JavaPlugin {
 
     public ConfigManager getConfigManager() {
         return configManager;
+    }
+
+    public CloudflaredManager getCloudflaredManager() {
+        return cloudflaredManager;
     }
 
     public String getActiveMode() {

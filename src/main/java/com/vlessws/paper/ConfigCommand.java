@@ -21,7 +21,7 @@ import java.util.Locale;
 public class ConfigCommand implements CommandExecutor, TabCompleter {
 
     private static final String PERMISSION = "wsconfig.admin";
-    private static final List<String> SUBCOMMANDS = Arrays.asList("reload", "status");
+    private static final List<String> SUBCOMMANDS = Arrays.asList("reload", "status", "proxyip");
 
     private final VlessWsPlugin plugin;
 
@@ -46,10 +46,43 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
                 handleStatus(sender);
                 return true;
             }
+            if ("proxyip".equals(sub)) {
+                handleProxyIp(sender, args);
+                return true;
+            }
         }
 
         handleOutputConfig(sender);
         return true;
+    }
+
+    private void handleProxyIp(CommandSender sender, String[] args) {
+        ConfigManager cfg = plugin.getConfigManager();
+        if (args.length < 2) {
+            String current = cfg.getProxyIp().isEmpty() ? "(none)" : cfg.getProxyIp();
+            sender.sendMessage(org.bukkit.ChatColor.GOLD + "[VlessWS] Current ProxyIP: "
+                    + org.bukkit.ChatColor.AQUA + current
+                    + org.bukkit.ChatColor.GRAY + " (mode: " + cfg.getProxyIpMode() + ")");
+            sender.sendMessage(org.bukkit.ChatColor.GRAY + "Usage: /config proxyip <ip[:port]|off>");
+            return;
+        }
+
+        String value = args[1].trim();
+        if ("off".equalsIgnoreCase(value) || "clear".equalsIgnoreCase(value) || "none".equalsIgnoreCase(value)) {
+            cfg.saveProxyIp("");
+            sender.sendMessage(org.bukkit.ChatColor.GREEN + "[VlessWS] ProxyIP cleared.");
+            return;
+        }
+
+        if (VlessWebSocketHandler.ProxyEndpoint.parse(value, 443) == null) {
+            sender.sendMessage(org.bukkit.ChatColor.RED + "[VlessWS] Invalid ProxyIP format. Use <ip> or <ip:port>.");
+            return;
+        }
+
+        cfg.saveProxyIp(value);
+        sender.sendMessage(org.bukkit.ChatColor.GREEN + "[VlessWS] ProxyIP set to "
+                + org.bukkit.ChatColor.YELLOW + value
+                + org.bukkit.ChatColor.GREEN + " (mode: " + cfg.getProxyIpMode() + ").");
     }
 
     private void handleReload(CommandSender sender) {
@@ -63,24 +96,30 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
 
     private void handleStatus(CommandSender sender) {
         ConfigManager cfg = plugin.getConfigManager();
+        CloudflaredManager cf = plugin.getCloudflaredManager();
+        String proxyDisplay = cfg.getProxyIp().isEmpty() ? "disabled" : (cfg.getProxyIp() + " (" + cfg.getProxyIpMode() + ")");
+        String cfDisplay = (cf != null && cf.isConnected()) ? cf.getTunnelUrl() : (cf != null ? cf.getStatusMessage() : "disabled");
+
         sender.sendMessage(org.bukkit.ChatColor.GOLD + "=== VlessWS Status ===");
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Mode: " + org.bukkit.ChatColor.AQUA + plugin.getActiveMode());
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Active Port: " + org.bukkit.ChatColor.AQUA + plugin.getActivePort());
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Host: " + org.bukkit.ChatColor.AQUA + cfg.getEffectiveHost());
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Path: " + org.bukkit.ChatColor.AQUA + cfg.getPath());
-        sender.sendMessage(org.bukkit.ChatColor.GRAY + "TLS: " + org.bukkit.ChatColor.AQUA + cfg.isTls());
+        sender.sendMessage(org.bukkit.ChatColor.GRAY + "ProxyIP: " + org.bukkit.ChatColor.AQUA + proxyDisplay);
+        sender.sendMessage(org.bukkit.ChatColor.GRAY + "TryCloudflare: " + org.bukkit.ChatColor.AQUA + cfDisplay);
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Active WS Connections: " + org.bukkit.ChatColor.GREEN + plugin.getActiveConnectionCount());
     }
 
     private void handleOutputConfig(CommandSender sender) {
         ConfigManager cfg = plugin.getConfigManager();
-        String uri = cfg.buildVlessUri(plugin.getActivePort());
+        CloudflaredManager cf = plugin.getCloudflaredManager();
+        String uri = (cf != null && cf.isConnected())
+                ? cfg.buildTunnelVlessUri(cf.getTunnelHost())
+                : cfg.buildVlessUri(plugin.getActivePort());
         String relativePath = "plugins/" + plugin.getName() + "/latest-config.txt";
 
-        // Always print raw unbroken URI to console
         plugin.getLogger().info("VLESS URI: " + uri);
 
-        // Always write latest-config.txt for easy copying from web panels
         boolean savedFile = false;
         try {
             File file = cfg.writeLatestConfigFile(uri);
@@ -108,9 +147,9 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
                     HoverEvent.Action.SHOW_TEXT,
                     new ComponentBuilder("MC 1.8.9 truncates long chat lines.\n")
                             .color(ChatColor.YELLOW)
-                            .append("Copy the full unbroken URI from the server console\n")
+                            .append("Copy the full URI from console, " + relativePath + ",\n")
                             .color(ChatColor.WHITE)
-                            .append("or from " + relativePath)
+                            .append("or run /web to open the Web Panel!")
                             .color(ChatColor.AQUA)
                             .create()
             ));
@@ -118,8 +157,8 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
 
             TextComponent footer = new TextComponent(
                     savedFile
-                            ? "Full URI printed to console and saved to " + relativePath
-                            : "Full URI printed to console (file write failed; check console)."
+                            ? "Saved to " + relativePath + " | Use /web for one-click copy panel."
+                            : "Printed to console | Use /web for one-click copy panel."
             );
             footer.setColor(ChatColor.GRAY);
             player.spigot().sendMessage(footer);
@@ -143,6 +182,19 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
             for (String sub : SUBCOMMANDS) {
                 if (sub.startsWith(prefix)) {
                     matches.add(sub);
+                }
+            }
+            return matches;
+        }
+        if (args.length == 2 && "proxyip".equalsIgnoreCase(args[0])) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> matches = new ArrayList<String>();
+            if ("off".startsWith(prefix)) {
+                matches.add("off");
+            }
+            for (String preset : plugin.getConfigManager().getProxyIpPresets()) {
+                if (preset.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                    matches.add(preset);
                 }
             }
             return matches;

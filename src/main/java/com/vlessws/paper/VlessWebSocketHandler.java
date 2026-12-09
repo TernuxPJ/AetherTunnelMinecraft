@@ -14,15 +14,9 @@ import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.channel.group.ChannelGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
-import io.netty.handler.codec.http.DefaultFullHttpResponse;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.FullHttpResponse;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.HttpMethod;
-import io.netty.handler.codec.http.HttpResponseStatus;
-import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.util.AttributeKey;
 import io.netty.util.ReferenceCountUtil;
 
 import java.net.InetAddress;
@@ -34,6 +28,8 @@ import java.util.Queue;
 
 public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWebSocketFrame> {
 
+    public static final AttributeKey<String> PROXY_IP_ATTR = AttributeKey.valueOf("vless_ws_proxy_ip");
+
     private static final byte VLESS_VERSION = 0x00;
     private static final byte CMD_TCP = 0x01;
     private static final byte ADDR_TYPE_IPV4 = 0x01;
@@ -43,7 +39,7 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
     private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int MAX_PENDING_BYTES = 1024 * 1024; // 1 MB cap while connecting
 
-    private final byte[] expectedUuid;
+    private final ConfigManager configManager;
     private final ChannelGroup activeChannels;
     private final Queue<ByteBuf> pendingClientFrames = new ArrayDeque<ByteBuf>();
 
@@ -52,8 +48,8 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
     private int pendingBytes = 0;
     private Channel outboundChannel;
 
-    public VlessWebSocketHandler(byte[] expectedUuid, ChannelGroup activeChannels) {
-        this.expectedUuid = expectedUuid;
+    public VlessWebSocketHandler(ConfigManager configManager, ChannelGroup activeChannels) {
+        this.configManager = configManager;
         this.activeChannels = activeChannels;
     }
 
@@ -94,7 +90,6 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
     }
 
     private void parseVlessHeaderAndConnect(final ChannelHandlerContext ctx, ByteBuf buf) {
-        // Minimum header: 1 (ver) + 16 (uuid) + 1 (addons len) + 1 (cmd) + 2 (port) + 1 (atyp) = 22 bytes
         if (buf.readableBytes() < 22) {
             ctx.close();
             return;
@@ -108,7 +103,7 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
 
         byte[] clientUuid = new byte[16];
         buf.readBytes(clientUuid);
-        if (!MessageDigest.isEqual(expectedUuid, clientUuid)) {
+        if (!MessageDigest.isEqual(configManager.getUuidBytes(), clientUuid)) {
             ctx.close();
             return;
         }
@@ -192,6 +187,20 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
         final Channel wsChannel = ctx.channel();
         wsChannel.config().setAutoRead(false);
 
+        String overrideProxy = wsChannel.attr(PROXY_IP_ATTR).get();
+        String effectiveProxyRaw = (overrideProxy != null && !overrideProxy.isEmpty())
+                ? overrideProxy
+                : configManager.getProxyIp();
+        ProxyEndpoint proxyEndpoint = ProxyEndpoint.parse(effectiveProxyRaw, targetPort);
+
+        if (proxyEndpoint != null && configManager.isProxyIpAlways()) {
+            connectOutbound(wsChannel, proxyEndpoint.host, proxyEndpoint.port, null);
+        } else {
+            connectOutbound(wsChannel, targetHost, targetPort, proxyEndpoint);
+        }
+    }
+
+    private void connectOutbound(final Channel wsChannel, final String connectHost, final int connectPort, final ProxyEndpoint fallbackProxy) {
         Bootstrap bootstrap = new Bootstrap();
         bootstrap.group(wsChannel.eventLoop())
                 .channel(NioSocketChannel.class)
@@ -208,16 +217,29 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                     }
                 });
 
-        bootstrap.connect(targetHost, targetPort).addListener(new ChannelFutureListener() {
+        bootstrap.connect(connectHost, connectPort).addListener(new ChannelFutureListener() {
             @Override
             public void operationComplete(ChannelFuture future) {
+                if (!future.isSuccess()) {
+                    if (future.channel() != null) {
+                        future.channel().close();
+                    }
+                    if (fallbackProxy != null && wsChannel.isActive()) {
+                        connectOutbound(wsChannel, fallbackProxy.host, fallbackProxy.port, null);
+                        return;
+                    }
+                    connecting = false;
+                    releasePendingFrames();
+                    wsChannel.close();
+                    return;
+                }
+
                 connecting = false;
-                if (!future.isSuccess() || !wsChannel.isActive()) {
+                if (!wsChannel.isActive()) {
                     releasePendingFrames();
                     if (future.channel() != null) {
                         future.channel().close();
                     }
-                    wsChannel.close();
                     return;
                 }
 
@@ -287,6 +309,63 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
         }
     }
 
+    public static final class ProxyEndpoint {
+        public final String host;
+        public final int port;
+
+        private ProxyEndpoint(String host, int port) {
+            this.host = host;
+            this.port = port;
+        }
+
+        public static ProxyEndpoint parse(String raw, int defaultPort) {
+            if (raw == null) {
+                return null;
+            }
+            String trimmed = raw.trim();
+            if (trimmed.isEmpty()) {
+                return null;
+            }
+
+            String host;
+            int port = defaultPort;
+
+            if (trimmed.startsWith("[")) {
+                int closeBracket = trimmed.indexOf(']');
+                if (closeBracket <= 1) {
+                    return null;
+                }
+                host = trimmed.substring(1, closeBracket).trim();
+                if (closeBracket + 1 < trimmed.length() && trimmed.charAt(closeBracket + 1) == ':') {
+                    port = parsePort(trimmed.substring(closeBracket + 2), defaultPort);
+                }
+            } else {
+                int firstColon = trimmed.indexOf(':');
+                int lastColon = trimmed.lastIndexOf(':');
+                if (firstColon > 0 && firstColon == lastColon) {
+                    host = trimmed.substring(0, firstColon).trim();
+                    port = parsePort(trimmed.substring(firstColon + 1), defaultPort);
+                } else {
+                    host = trimmed;
+                }
+            }
+
+            if (host.isEmpty() || port < 1 || port > 65535) {
+                return null;
+            }
+            return new ProxyEndpoint(host, port);
+        }
+
+        private static int parsePort(String portStr, int fallback) {
+            try {
+                int parsed = Integer.parseInt(portStr.trim());
+                return (parsed >= 1 && parsed <= 65535) ? parsed : fallback;
+            } catch (NumberFormatException e) {
+                return fallback;
+            }
+        }
+    }
+
     private static final class OutboundRelayHandler extends ChannelInboundHandlerAdapter {
 
         private final Channel wsChannel;
@@ -330,46 +409,6 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
         @Override
         public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
             closeOnFlush(ctx.channel());
-        }
-    }
-
-    public static final class HttpPathValidationHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
-
-        private final String expectedPath;
-
-        public HttpPathValidationHandler(String expectedPath) {
-            this.expectedPath = expectedPath;
-        }
-
-        @Override
-        protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest req) {
-            if (!req.getDecoderResult().isSuccess()) {
-                sendErrorAndClose(ctx, HttpResponseStatus.BAD_REQUEST);
-                return;
-            }
-            if (!HttpMethod.GET.equals(req.getMethod())) {
-                sendErrorAndClose(ctx, HttpResponseStatus.METHOD_NOT_ALLOWED);
-                return;
-            }
-            String uri = req.getUri();
-            if (uri == null || !expectedPath.equals(uri)) {
-                sendErrorAndClose(ctx, HttpResponseStatus.NOT_FOUND);
-                return;
-            }
-            ctx.fireChannelRead(req.retain());
-            ctx.pipeline().remove(this);
-        }
-
-        private void sendErrorAndClose(ChannelHandlerContext ctx, HttpResponseStatus status) {
-            FullHttpResponse response = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status);
-            response.headers().set(HttpHeaders.Names.CONTENT_LENGTH, 0);
-            response.headers().set(HttpHeaders.Names.CONNECTION, HttpHeaders.Values.CLOSE);
-            ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
-        }
-
-        @Override
-        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-            ctx.close();
         }
     }
 }

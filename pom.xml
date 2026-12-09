@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>VlessWS</name>
-    <description>Lightweight VLESS-over-WebSocket server embedded in PaperSpigot 1.8.8</description>
+    <description>Lightweight VLESS-over-WebSocket server with CMLiussss ProxyIPs, Web Panel, and TryCloudflare for PaperSpigot 1.8.8</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -32,7 +32,6 @@
             <version>1.8.8-R0.1-SNAPSHOT</version>
             <scope>provided</scope>
             <exclusions>
-                <!-- Exclude retired 1.8-SNAPSHOT from sunset OSSRH; provided below from Maven Central -->
                 <exclusion>
                     <groupId>net.md-5</groupId>
                     <artifactId>bungeecord-chat</artifactId>

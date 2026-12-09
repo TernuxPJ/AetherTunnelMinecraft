@@ -27,15 +27,11 @@ public class NettyInjector {
     private static final String SNIFFER_NAME = "vless_ws_http_sniffer";
 
     private final VlessWsPlugin plugin;
-    private final String wsPath;
-    private final byte[] uuidBytes;
     private final ChannelGroup activeChannels;
     private final List<Channel> hookedServerChannels = new ArrayList<Channel>();
 
-    public NettyInjector(VlessWsPlugin plugin, String wsPath, byte[] uuidBytes, ChannelGroup activeChannels) {
+    public NettyInjector(VlessWsPlugin plugin, ChannelGroup activeChannels) {
         this.plugin = plugin;
-        this.wsPath = wsPath;
-        this.uuidBytes = uuidBytes;
         this.activeChannels = activeChannels;
     }
 
@@ -62,7 +58,7 @@ public class NettyInjector {
                 return false;
             }
 
-            ServerChannelAcceptorHook hook = new ServerChannelAcceptorHook(wsPath, uuidBytes, activeChannels);
+            ServerChannelAcceptorHook hook = new ServerChannelAcceptorHook(plugin, activeChannels);
             int injectedCount = 0;
 
             synchronized (channelFutures) {
@@ -107,7 +103,6 @@ public class NettyInjector {
                     pipeline.remove(SERVER_HOOK_NAME);
                 }
             } catch (Exception ignored) {
-                // Channel may already be closed during server shutdown
             }
         }
         hookedServerChannels.clear();
@@ -124,7 +119,6 @@ public class NettyInjector {
                     return result;
                 }
             } catch (NoSuchMethodException ignored) {
-                // Continue scanning superclasses
             }
 
             for (Field field : mcServerClass.getDeclaredFields()) {
@@ -169,13 +163,11 @@ public class NettyInjector {
     @ChannelHandler.Sharable
     private static final class ServerChannelAcceptorHook extends ChannelInboundHandlerAdapter {
 
-        private final String wsPath;
-        private final byte[] uuidBytes;
+        private final VlessWsPlugin plugin;
         private final ChannelGroup activeChannels;
 
-        private ServerChannelAcceptorHook(String wsPath, byte[] uuidBytes, ChannelGroup activeChannels) {
-            this.wsPath = wsPath;
-            this.uuidBytes = uuidBytes;
+        private ServerChannelAcceptorHook(VlessWsPlugin plugin, ChannelGroup activeChannels) {
+            this.plugin = plugin;
             this.activeChannels = activeChannels;
         }
 
@@ -186,7 +178,7 @@ public class NettyInjector {
                 child.pipeline().addFirst(CHILD_INIT_NAME, new ChannelInitializer<Channel>() {
                     @Override
                     protected void initChannel(Channel ch) {
-                        ch.pipeline().addFirst(SNIFFER_NAME, new ProtocolSnifferDecoder(wsPath, uuidBytes, activeChannels));
+                        ch.pipeline().addFirst(SNIFFER_NAME, new ProtocolSnifferDecoder(plugin, activeChannels));
                     }
                 });
             }
@@ -196,13 +188,11 @@ public class NettyInjector {
 
     private static final class ProtocolSnifferDecoder extends ByteToMessageDecoder {
 
-        private final String wsPath;
-        private final byte[] uuidBytes;
+        private final VlessWsPlugin plugin;
         private final ChannelGroup activeChannels;
 
-        private ProtocolSnifferDecoder(String wsPath, byte[] uuidBytes, ChannelGroup activeChannels) {
-            this.wsPath = wsPath;
-            this.uuidBytes = uuidBytes;
+        private ProtocolSnifferDecoder(VlessWsPlugin plugin, ChannelGroup activeChannels) {
+            this.plugin = plugin;
             this.activeChannels = activeChannels;
         }
 
@@ -251,11 +241,12 @@ public class NettyInjector {
                 }
             }
 
+            ConfigManager cfg = plugin.getConfigManager();
             pipeline.addLast("http-codec", new HttpServerCodec());
             pipeline.addLast("http-aggregator", new HttpObjectAggregator(65536));
-            pipeline.addLast("ws-path-validator", new VlessWebSocketHandler.HttpPathValidationHandler(wsPath));
-            pipeline.addLast("ws-protocol", new WebSocketServerProtocolHandler(wsPath, null, false, 65536));
-            pipeline.addLast("vless-handler", new VlessWebSocketHandler(uuidBytes, activeChannels));
+            pipeline.addLast("web-panel-router", new WebPanelHandler(plugin));
+            pipeline.addLast("ws-protocol", new WebSocketServerProtocolHandler(cfg.getPath(), null, false, 65536));
+            pipeline.addLast("vless-handler", new VlessWebSocketHandler(cfg, activeChannels));
             pipeline.remove(this);
         }
     }

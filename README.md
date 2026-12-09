@@ -1,29 +1,19 @@
 # VlessWS (PaperSpigot 1.8.8 / 1.8.9-Compatible)
 
-Lightweight, zero-dependency PaperSpigot 1.8.8 plugin (Java 8) that embeds a VLESS (v0) over WebSocket server using Paper's bundled Netty `4.0.23.Final` stack.
+Lightweight, zero-dependency PaperSpigot 1.8.8 plugin (Java 8) that embeds a VLESS (v0) over WebSocket server, default **CMLiussss ProxyIPs**, a built-in **Web Control Panel**, and automatic **TryCloudflare (`cloudflared`)** HTTPS tunneling.
 
 ## Features
-- **Zero External Dependencies:** Compiled JAR is tiny (< 50 KB) with no shaded libraries.
-- **Universal Hosting Support:**
-  - `same-port` (default): Multiplexes HTTP/WebSocket traffic on the Minecraft server port via Netty pipeline sniffing (works on single-port hosts like Aternos, Magmanode, Falix, and Pterodactyl).
-  - `separate-port`: Runs a standalone Netty WebSocket listener on a dedicated port with lightweight event loops (`1` boss, `2` worker threads).
-  - `auto`: Attempts `separate-port` first when configured with a non-Minecraft port, falling back automatically to `same-port` if binding fails.
-- **Pure Java 8 VLESS v0 Handler:** Strict UUID check, strict WebSocket path validation, IPv4/Domain/IPv6 TCP relay, 10s connect timeout, and bidirectional backpressure (`autoRead` / `channelWritabilityChanged`).
-- **1.8.8 / 1.8.9 Compatible `/config` Command:** Outputs the VLESS URI in chat (BungeeCord Chat API), prints the full unbroken URI to the server console, and saves it to `plugins/VlessWS/latest-config.txt`.
-
-## Build with GitHub Actions
-1. Push this repository to GitHub (branch `main` or `master`).
-2. Open the **Actions** tab and run or inspect **Build VlessWS Plugin**.
-3. Download the compiled `VlessWS-1.0.0.jar` from the **Artifacts** section (or push a tag like `v1.0.0` to publish a GitHub Release automatically).
-
-## Build Locally
-```bash
-mvn clean package
-```
-Output JAR: `target/VlessWS-1.0.0.jar`
+- **Zero External Dependencies:** Relies strictly on PaperSpigot 1.8.8's built-in Netty `4.0.23.Final` stack.
+- **Universal Networking (`same-port`, `separate-port`, `auto`):** Works on single-port hosts (Aternos, Magmanode, Falix, Pterodactyl) and VPS environments alike.
+- **Default CMLiussss ProxyIPs:** Pre-configured with `ProxyIP.CMLiussss.net:443` plus regional presets (`US`, `SG`, `JP`, `HK`, `DE`, `GB`, `KR`, `Oracle`), switchable from the Web Panel, `/config proxyip`, or per-connection via `/ws?proxyip=host:port`.
+- **Built-in Web Panel (`/web`):** Hosted directly on the plugin's Netty HTTP server with UUID authentication, live status, one-click VLESS URI copy, Base64 subscription link (`/sub`), and live ProxyIP switching.
+- **Automatic TryCloudflare Tunnel:** Automatically downloads and runs `cloudflared tunnel --url http://127.0.0.1:<port>` in the background to provide a free HTTPS `*.trycloudflare.com` URL for both the Web Panel and TLS VLESS-over-WS traffic.
 
 ## Commands & Permissions
-- `/config` — Print VLESS URI to chat, console, and `plugins/VlessWS/latest-config.txt`
-- `/config reload` — Reload `config.yml` and restart the active listener
-- `/config status` — Display active mode, port, detected host, and active WebSocket connection count
+- `/web` — Show clickable TryCloudflare Web Panel URL & direct URL (also printed to console and `plugins/VlessWS/latest-web.txt`)
+- `/web restart` — Restart the TryCloudflare quick tunnel
+- `/config` — Output VLESS URI (chat, console, and `plugins/VlessWS/latest-config.txt`)
+- `/config status` — Show mode, port, host, TryCloudflare URL, ProxyIP, and active WS connections
+- `/config proxyip <ip[:port]|off>` — Set or clear ProxyIP live
+- `/config reload` — Reload `config.yml` and restart listeners & tunnel
 - Permission: `wsconfig.admin` (default: `op`)
