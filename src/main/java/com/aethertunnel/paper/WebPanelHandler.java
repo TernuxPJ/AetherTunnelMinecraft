@@ -95,6 +95,11 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
             return;
         }
 
+        if (HttpMethod.HEAD.equals(req.getMethod()) || HttpMethod.OPTIONS.equals(req.getMethod())) {
+            sendBytes(ctx, HttpResponseStatus.OK, "text/plain; charset=UTF-8", new byte[0], "no-store");
+            return;
+        }
+
         if (HttpMethod.GET.equals(req.getMethod()) && ("/".equals(basePath) || "/panel".equals(basePath))) {
             sendBytes(ctx, HttpResponseStatus.OK, "text/html; charset=UTF-8", PANEL_HTML_BYTES, "no-store");
             return;
@@ -340,6 +345,7 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
 
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+        plugin.getLogger().warning("[WebPanel] HTTP error: " + cause.getClass().getSimpleName() + ": " + cause.getMessage());
         ctx.close();
     }
 }

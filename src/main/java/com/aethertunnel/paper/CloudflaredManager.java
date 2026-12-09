@@ -1,5 +1,7 @@
 package com.aethertunnel.paper;
 
+import org.bukkit.Bukkit;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -97,7 +99,7 @@ public class CloudflaredManager {
                         "tunnel",
                         "--no-autoupdate",
                         "--protocol", "http2",
-                        "--url", "http://127.0.0.1:" + localPort
+                        "--url", "http://" + resolveLocalBindHost() + ":" + localPort
                 );
                 pb.redirectErrorStream(true);
                 started = pb.start();
@@ -311,6 +313,18 @@ public class CloudflaredManager {
             return;
         }
         throw new IOException("Too many redirects downloading cloudflared");
+    }
+
+    private String resolveLocalBindHost() {
+        String ip = Bukkit.getIp();
+        if (ip == null) {
+            return "127.0.0.1";
+        }
+        String trimmed = ip.trim();
+        if (trimmed.isEmpty() || "0.0.0.0".equals(trimmed) || "::".equals(trimmed) || "*".equals(trimmed)) {
+            return "127.0.0.1";
+        }
+        return trimmed;
     }
 
     public String getTunnelUrl() {

@@ -23,9 +23,9 @@ import java.util.List;
 
 public class NettyInjector {
 
-    private static final String SERVER_HOOK_NAME = "vless_ws_server_hook";
-    private static final String CHILD_INIT_NAME = "vless_ws_child_init";
-    private static final String SNIFFER_NAME = "vless_ws_protocol_sniffer";
+    private static final String SERVER_HOOK_NAME = "aether_server_hook";
+    private static final String CHILD_INIT_NAME = "aether_child_init";
+    private static final String SNIFFER_NAME = "aether_protocol_sniffer";
 
     private final AetherTunnelPlugin plugin;
     private final ChannelGroup activeChannels;
@@ -49,7 +49,7 @@ public class NettyInjector {
 
             Object serverConnection = resolveServerConnection(minecraftServer);
             if (serverConnection == null) {
-                plugin.getLogger().severe("Could not locate NMS ServerConnection.");
+                plugin.getLogger().severe("Could not locate NMS ServerConnection / ServerConnectionListener.");
                 return false;
             }
 
@@ -86,6 +86,7 @@ public class NettyInjector {
                 return false;
             }
 
+            plugin.getLogger().info("Hooked " + injectedCount + " Minecraft Netty server channel(s) cleanly.");
             return true;
         } catch (Exception e) {
             plugin.getLogger().severe("Failed to inject Netty sniffer into ServerConnection: " + e.getMessage());
@@ -200,11 +201,26 @@ public class NettyInjector {
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
             if (msg instanceof Channel) {
-                Channel child = (Channel) msg;
+                final Channel child = (Channel) msg;
                 child.pipeline().addFirst(CHILD_INIT_NAME, new ChannelInitializer<Channel>() {
                     @Override
-                    protected void initChannel(Channel ch) {
-                        ch.pipeline().addFirst(SNIFFER_NAME, new ProtocolSnifferDecoder(plugin, activeChannels));
+                    protected void initChannel(final Channel ch) {
+                        // Add sniffer immediately, and ensure it stays at the head after Paper/ViaVersion/ProtocolLib init
+                        final ProtocolSnifferDecoder sniffer = new ProtocolSnifferDecoder(plugin, activeChannels);
+                        ch.pipeline().addFirst(SNIFFER_NAME, sniffer);
+                        ch.eventLoop().execute(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    ChannelPipeline p = ch.pipeline();
+                                    if (p.get(SNIFFER_NAME) != null && !SNIFFER_NAME.equals(p.names().get(0))) {
+                                        p.remove(SNIFFER_NAME);
+                                        p.addFirst(SNIFFER_NAME, sniffer);
+                                    }
+                                } catch (Exception ignored) {
+                                }
+                            }
+                        });
                     }
                 });
             }
@@ -259,8 +275,8 @@ public class NettyInjector {
                 return;
             }
 
-            // 2. Fast-path: immediately pass through non-HTTP packets (Minecraft 1.8.8 handshakes & legacy pings)
-            if (b0 != 'G' && b0 != 'P' && b0 != 'H') {
+            // 2. Fast-path: immediately pass through non-HTTP packets (Minecraft handshakes & legacy pings)
+            if (b0 != 'G' && b0 != 'P' && b0 != 'H' && b0 != 'O') {
                 ctx.pipeline().remove(this);
                 return;
             }
@@ -275,7 +291,8 @@ public class NettyInjector {
 
             boolean isHttp = (b0 == 'G' && b1 == 'E' && b2 == 'T' && b3 == ' ')
                     || (b0 == 'P' && b1 == 'O' && b2 == 'S' && b3 == 'T')
-                    || (b0 == 'H' && b1 == 'E' && b2 == 'A' && b3 == 'D');
+                    || (b0 == 'H' && b1 == 'E' && b2 == 'A' && b3 == 'D')
+                    || (b0 == 'O' && b1 == 'P' && b2 == 'T' && b3 == 'I');
 
             if (isHttp) {
                 switchToWebSocketPipeline(ctx);
@@ -289,7 +306,10 @@ public class NettyInjector {
             String selfName = ctx.name();
             for (String name : new ArrayList<String>(pipeline.names())) {
                 if (!name.equals(selfName) && pipeline.get(name) != null) {
-                    pipeline.remove(name);
+                    try {
+                        pipeline.remove(name);
+                    } catch (Exception ignored) {
+                    }
                 }
             }
         }
@@ -298,21 +318,27 @@ public class NettyInjector {
             clearPipelineExceptSelf(ctx);
             ChannelPipeline pipeline = ctx.pipeline();
             ConfigManager cfg = plugin.getConfigManager();
-            pipeline.addLast("idle-state", new IdleStateHandler(0, 0, 300));
-            pipeline.addLast("http-codec", new HttpServerCodec());
-            pipeline.addLast("http-aggregator", new HttpObjectAggregator(65536));
-            pipeline.addLast("web-panel-router", new WebPanelHandler(plugin));
-            pipeline.addLast("ws-protocol", new WebSocketServerProtocolHandler(cfg.getPath(), null, false, 65536));
-            pipeline.addLast("vless-handler", new VlessWebSocketHandler(cfg, activeChannels));
+            pipeline.addLast("aether-idle", new IdleStateHandler(0, 0, 300));
+            pipeline.addLast("aether-http-codec", new HttpServerCodec());
+            pipeline.addLast("aether-http-agg", new HttpObjectAggregator(65536));
+            pipeline.addLast("aether-web-router", new WebPanelHandler(plugin));
+            pipeline.addLast("aether-ws-proto", new WebSocketServerProtocolHandler(cfg.getPath(), null, false, 65536));
+            pipeline.addLast("aether-vless", new VlessWebSocketHandler(cfg, activeChannels));
             pipeline.remove(this);
         }
 
         private void switchToTelegramSocks5Pipeline(ChannelHandlerContext ctx) {
             clearPipelineExceptSelf(ctx);
             ChannelPipeline pipeline = ctx.pipeline();
-            pipeline.addLast("idle-state", new IdleStateHandler(0, 0, 300));
-            pipeline.addLast("tg-socks5", new TelegramSocks5Handler(plugin.getConfigManager(), activeChannels));
+            pipeline.addLast("aether-idle", new IdleStateHandler(0, 0, 300));
+            pipeline.addLast("aether-tg-socks5", new TelegramSocks5Handler(plugin.getConfigManager(), activeChannels));
             pipeline.remove(this);
+        }
+
+        @Override
+        public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+            plugin.getLogger().warning("[AetherTunnel] Sniffer error: " + cause.getClass().getSimpleName() + ": " + cause.getMessage());
+            ctx.close();
         }
     }
 }
