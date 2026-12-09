@@ -25,6 +25,9 @@
       --cyan: #38BDF8;
       --tg: #2AABEE;
       --tg-soft: rgba(42, 171, 238, 0.14);
+      --purple: #A855F7;
+      --purple-hover: #9333EA;
+      --purple-soft: rgba(168, 85, 247, 0.14);
       --green: #16A34A;
       --green-bright: #22C55E;
       --green-soft: rgba(22, 163, 74, 0.14);
@@ -71,7 +74,7 @@
     }
     .topbar-inner {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 0 20px;
       display: flex;
@@ -147,7 +150,7 @@
     }
     .footer-inner {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 0 20px;
       display: flex;
@@ -168,7 +171,7 @@
     /* Main Scrollable Canvas */
     .container {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: calc(var(--header-h) + 22px) 20px calc(var(--footer-h) + 28px);
     }
@@ -232,6 +235,8 @@
     .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
     .btn-green { background: var(--green); border-color: var(--green); color: #FFFFFF; }
     .btn-green:hover { background: #15803D; border-color: #15803D; }
+    .btn-purple { background: var(--purple); border-color: var(--purple); color: #FFFFFF; }
+    .btn-purple:hover { background: var(--purple-hover); border-color: var(--purple-hover); }
     .btn-tg { background: var(--tg); border-color: var(--tg); color: #04131E; font-weight: 700; }
     .btn-tg:hover { background: #3BB7F5; border-color: #3BB7F5; }
     .btn-amber { background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.35); color: #FBBF24; }
@@ -291,11 +296,12 @@
       line-height: 1.5;
       word-break: break-all;
     }
+    .textarea.sm { height: 54px; }
 
     /* KPI Strip */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -303,8 +309,8 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 15px 16px;
-      min-height: 96px;
+      padding: 14px 15px;
+      min-height: 94px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -320,7 +326,7 @@
     }
     .kpi-value {
       font-family: var(--font-mono);
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 600;
       color: var(--text);
       overflow: hidden;
@@ -330,6 +336,7 @@
     }
     .kpi-value.big { font-size: 24px; color: var(--cyan); line-height: 1.1; }
     .kpi-value a { color: #4ADE80; text-decoration: none; }
+    .kpi-value a.purple-link { color: #C084FC; }
     .kpi-value a:hover { text-decoration: underline; }
     .kpi-sub {
       font-size: 11px;
@@ -364,11 +371,20 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
     .card-desc {
       font-size: 12.5px;
       color: var(--text-dim);
       margin-top: 2px;
+    }
+    .sub-heading {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 16px 0 10px;
     }
 
     /* URI Boxes */
@@ -388,6 +404,7 @@
       min-width: 0;
     }
     .uri-box.recommended { border-color: rgba(47, 107, 255, 0.4); }
+    .uri-box.bore-box { border-color: rgba(168, 85, 247, 0.38); }
     .uri-box.tg-box { border-color: rgba(42, 171, 238, 0.38); }
     .uri-head {
       display: flex;
@@ -411,6 +428,7 @@
     }
     .badge.blue { border-color: rgba(47, 107, 255, 0.4); background: var(--primary-soft); color: #6EA0FF; }
     .badge.green { border-color: rgba(34, 197, 94, 0.35); background: var(--green-soft); color: #4ADE80; }
+    .badge.purple { border-color: rgba(168, 85, 247, 0.4); background: var(--purple-soft); color: #C084FC; }
     .badge.tg { border-color: rgba(42, 171, 238, 0.4); background: var(--tg-soft); color: #56C5FF; }
     .badge.amber { border-color: rgba(245, 158, 11, 0.4); background: var(--amber-soft); color: #FBBF24; }
     .badge.red { border-color: rgba(239, 68, 68, 0.35); background: var(--red-soft); color: #F87171; }
@@ -603,14 +621,15 @@
     .toast.err { border-left-color: var(--red); }
 
     /* Responsive */
-    @media (max-width: 900px) {
-      .kpi-grid, .params-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 980px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .params-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .proxy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .tg-form { grid-template-columns: 1fr 1fr; }
     }
     @media (max-width: 720px) {
       :root { --header-h: 60px; }
-      .brand-sub, #btnAuto, #btnLogout, .footer-right { display: none; }
+      .brand-sub, #btnAuto, #btnLogout, #btnRestartBoreTop, .footer-right { display: none; }
       .uri-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 520px) {
@@ -626,14 +645,15 @@
         <img class="brand-icon" src="/icon.png" alt="AetherTunnel" onerror="this.style.display='none'" />
         <div class="brand-meta">
           <div class="brand-title">AetherTunnel <span id="verBadge" class="brand-tag">MC 1.8–1.21+ · UNIVERSAL</span></div>
-          <div class="brand-sub">Obsidian Control Panel · VLESS-WS · Telegram Proxy · SOCKS5/4/HTTP</div>
+          <div class="brand-sub">Obsidian Control Panel · VLESS-WS · TryCloudflare · Bore.pub · Telegram Proxy</div>
         </div>
       </div>
       <div class="topbar-actions">
         <span id="livePill" class="live-pill"><span class="dot"></span><span id="liveText">LOCKED</span></span>
         <button id="btnAuto" class="btn btn-sm hide" onclick="toggleAuto()">Auto: ON</button>
         <button id="btnRefresh" class="btn btn-sm hide" onclick="refresh(true)">Refresh</button>
-        <button id="btnRestart" class="btn btn-sm btn-amber hide" onclick="restartTunnel()">Restart Tunnel</button>
+        <button id="btnRestart" class="btn btn-sm btn-amber hide" onclick="restartTunnel()">Restart CF</button>
+        <button id="btnRestartBoreTop" class="btn btn-sm btn-purple hide" onclick="restartBore()">Restart Bore</button>
         <button id="btnLogout" class="btn btn-sm hide" onclick="logout()">Lock</button>
       </div>
     </div>
@@ -665,12 +685,17 @@
         <div class="kpi">
           <div class="kpi-label">Active Connections</div>
           <div class="kpi-value big" id="sConn">0</div>
-          <div class="kpi-sub">WS + Telegram · 5m idle reap</div>
+          <div class="kpi-sub">WS + Telegram · 5m reap</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">TryCloudflare Edge</div>
           <div class="kpi-value" id="sCf">-</div>
           <div class="kpi-sub" id="sCfSub">HTTP/2 Quick Tunnel</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Bore.pub TCP Tunnel</div>
+          <div class="kpi-value" id="sBore">-</div>
+          <div class="kpi-sub" id="sBoreSub">Domain + IPv4</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Active Outbound</div>
@@ -679,12 +704,12 @@
         </div>
       </section>
 
-      <!-- VLESS Configurations -->
+      <!-- VLESS Configurations (TryCloudflare + Direct) -->
       <section class="card">
         <div class="card-header">
           <div>
             <div class="card-title">VLESS Configurations &amp; Subscription</div>
-            <div class="card-desc">Import into v2rayNG, v2rayN, Nekobox, Hiddify, or Shadowrocket.</div>
+            <div class="card-desc">Import into v2rayNG, v2rayN, Nekobox, Hiddify, or Shadowrocket. Subscription includes TryCloudflare, Bore.pub (Domain + IPv4), and Direct.</div>
           </div>
           <button class="btn btn-sm" onclick="copyText(window._subUrl, 'Subscription URL copied!')">Copy Subscription URL</button>
         </div>
@@ -731,6 +756,97 @@
           <div class="param-item">
             <div class="param-k">Last Synced</div>
             <div class="param-v" id="pSync">-</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bore.pub Raw TCP Tunnel (Domain + IPv4) -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Bore.pub TCP Tunnel (Domain &amp; IPv4) <span id="boreBadge" class="badge purple">CONNECTING</span></div>
+            <div class="card-desc">Raw TCP tunnel forwarding VLESS-WS, Obsidian Web Panel, and Telegram SOCKS5 Proxy over both <code>bore.pub</code> domain and resolved IPv4.</div>
+          </div>
+          <div class="btn-row">
+            <a id="btnBoreDomainPanel" class="btn btn-sm hide" href="#" target="_blank" rel="noopener">Open Domain Panel</a>
+            <a id="btnBoreIpv4Panel" class="btn btn-sm hide" href="#" target="_blank" rel="noopener">Open IPv4 Panel</a>
+            <button class="btn btn-sm btn-purple" onclick="restartBore()">Restart Bore</button>
+          </div>
+        </div>
+
+        <div class="uri-grid">
+          <div class="uri-box bore-box">
+            <div class="uri-head">
+              <span class="uri-label">Bore.pub Domain VLESS URI</span>
+              <span class="badge purple">DOMAIN · TCP</span>
+            </div>
+            <textarea id="boreDomainUri" class="textarea" readonly></textarea>
+            <div class="btn-row">
+              <button class="btn btn-purple btn-sm" onclick="copyEl('boreDomainUri', 'Bore Domain VLESS URI copied!')">Copy Domain URI</button>
+              <button class="btn btn-sm" onclick="openQr('Bore.pub Domain VLESS', document.getElementById('boreDomainUri').value)">QR Code</button>
+            </div>
+          </div>
+
+          <div class="uri-box bore-box">
+            <div class="uri-head">
+              <span class="uri-label">Bore.pub IPv4 VLESS URI</span>
+              <span class="badge purple">DIRECT IPV4 · TCP</span>
+            </div>
+            <textarea id="boreIpv4Uri" class="textarea" readonly></textarea>
+            <div class="btn-row">
+              <button class="btn btn-purple btn-sm" onclick="copyEl('boreIpv4Uri', 'Bore IPv4 VLESS URI copied!')">Copy IPv4 URI</button>
+              <button class="btn btn-sm" onclick="openQr('Bore.pub IPv4 VLESS', document.getElementById('boreIpv4Uri').value)">QR Code</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-heading">Telegram SOCKS5 Proxy via Bore.pub (Works behind NAT / Firewalls)</div>
+        <div class="uri-grid">
+          <div class="uri-box tg-box">
+            <div class="uri-head">
+              <span class="uri-label">Telegram Proxy · Bore Domain</span>
+              <span class="badge tg">BORE.PUB DOMAIN</span>
+            </div>
+            <textarea id="boreTgDomainUri" class="textarea sm" readonly></textarea>
+            <div class="btn-row">
+              <a id="boreTgDomainOpen" class="btn btn-tg btn-sm" href="#">Open in Telegram</a>
+              <button class="btn btn-primary btn-sm" onclick="copyText(window._data && window._data.boreTgDomainHttps, 'Bore Domain t.me link copied!')">Copy t.me</button>
+              <button class="btn btn-sm" onclick="copyText(window._data && window._data.boreTgDomainLink, 'Bore Domain tg:// link copied!')">Copy tg://</button>
+              <button class="btn btn-sm" onclick="openQr('Telegram Proxy (Bore Domain)', window._data && window._data.boreTgDomainLink)">QR</button>
+            </div>
+          </div>
+
+          <div class="uri-box tg-box">
+            <div class="uri-head">
+              <span class="uri-label">Telegram Proxy · Bore IPv4</span>
+              <span class="badge tg">BORE.PUB IPV4</span>
+            </div>
+            <textarea id="boreTgIpv4Uri" class="textarea sm" readonly></textarea>
+            <div class="btn-row">
+              <a id="boreTgIpv4Open" class="btn btn-tg btn-sm" href="#">Open in Telegram</a>
+              <button class="btn btn-primary btn-sm" onclick="copyText(window._data && window._data.boreTgIpv4Https, 'Bore IPv4 t.me link copied!')">Copy t.me</button>
+              <button class="btn btn-sm" onclick="copyText(window._data && window._data.boreTgIpv4Link, 'Bore IPv4 tg:// link copied!')">Copy tg://</button>
+              <button class="btn btn-sm" onclick="openQr('Telegram Proxy (Bore IPv4)', window._data && window._data.boreTgIpv4Link)">QR</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="params-strip">
+          <div class="param-item" onclick="copyText(window._boreDomainAddr, 'Bore Domain address copied!')">
+            <div class="param-k">Bore Domain (Click to Copy)</div>
+            <div class="param-v" id="pBoreDomain">-</div>
+          </div>
+          <div class="param-item" onclick="copyText(window._boreIpv4Addr, 'Bore IPv4 address copied!')">
+            <div class="param-k">Bore IPv4 (Click to Copy)</div>
+            <div class="param-v" id="pBoreIpv4">-</div>
+          </div>
+          <div class="param-item" onclick="copyText(window._boreDomainPanelUrl, 'Bore Domain Panel URL copied!')">
+            <div class="param-k">Bore Panel (Domain)</div>
+            <div class="param-v" id="pBoreDomainUrl">-</div>
+          </div>
+          <div class="param-item" onclick="copyText(window._boreIpv4PanelUrl, 'Bore IPv4 Panel URL copied!')">
+            <div class="param-k">Bore Panel (IPv4)</div>
+            <div class="param-v" id="pBoreIpv4Url">-</div>
           </div>
         </div>
       </section>
@@ -787,22 +903,22 @@
         </div>
       </section>
 
-      <!-- Telegram Proxy Card -->
+      <!-- Telegram Proxy Card (Direct + Credentials) -->
       <section class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">Telegram Proxy (SOCKS5 · Same-Port) <span id="tgBadge" class="badge tg">ENABLED</span></div>
-            <div class="card-desc">Authenticated RFC 1929 SOCKS5 proxy multiplexed on your Minecraft port — works on Telegram Android, iOS &amp; Desktop.</div>
+            <div class="card-title">Telegram Proxy (SOCKS5 · Direct &amp; Credentials) <span id="tgBadge" class="badge tg">ENABLED</span></div>
+            <div class="card-desc">Authenticated RFC 1929 SOCKS5 proxy multiplexed on your Minecraft port — shared across Direct IP and Bore.pub (Domain + IPv4).</div>
           </div>
           <button id="btnTgToggle" class="btn btn-sm" onclick="toggleTelegram()">Disable</button>
         </div>
 
         <div class="uri-box tg-box">
           <div class="uri-head">
-            <span class="uri-label">One-Click Telegram Proxy Link</span>
+            <span class="uri-label">Direct Server Telegram Proxy Link</span>
             <span class="badge tg">SOCKS5 AUTH · ZERO EXTRA PORT</span>
           </div>
-          <textarea id="tgUri" class="textarea" style="height:54px" readonly></textarea>
+          <textarea id="tgUri" class="textarea sm" readonly></textarea>
           <div class="btn-row">
             <a id="tgOpenBtn" class="btn btn-tg btn-sm" href="#">Open in Telegram</a>
             <button class="btn btn-primary btn-sm" onclick="copyText(window._data && window._data.tgHttpsLink, 't.me/socks link copied!')">Copy t.me Link</button>
@@ -813,11 +929,11 @@
 
         <div class="params-strip">
           <div class="param-item" onclick="copyText(window._data && window._data.host, 'Server IP copied!')">
-            <div class="param-k">Server (Click to Copy)</div>
+            <div class="param-k">Direct Server (Click to Copy)</div>
             <div class="param-v" id="tgHost">-</div>
           </div>
           <div class="param-item" onclick="copyText(window._data && String(window._data.port), 'Port copied!')">
-            <div class="param-k">Port</div>
+            <div class="param-k">Direct Port</div>
             <div class="param-v" id="tgPort">-</div>
           </div>
           <div class="param-item" onclick="copyText(window._data && window._data.tgUser, 'Username copied!')">
@@ -833,7 +949,7 @@
         <div class="tg-form">
           <div class="field">
             <label class="field-label" for="tgUserInput">Username</label>
-            <input id="tgUserInput" class="input" placeholder="vlessws" />
+            <input id="tgUserInput" class="input" placeholder="aether" />
           </div>
           <div class="field">
             <label class="field-label" for="tgPassInput">Password</label>
@@ -849,7 +965,7 @@
   <!-- Fixed Footer -->
   <footer class="footer">
     <div class="footer-inner">
-      <div>AetherTunnel · Universal Minecraft 1.8.8–1.21.4+ (JDK 8–25) · VLESS-WS + Telegram Proxy</div>
+      <div>AetherTunnel · Universal Minecraft 1.8.8–1.21.4+ (JDK 8–25) · TryCloudflare + Bore.pub + Telegram Proxy</div>
       <div class="footer-right">Endpoints: <code>/ws</code> · <code>/panel</code> · <code>/sub</code> · <code>tg://socks</code></div>
     </div>
   </footer>
@@ -960,7 +1076,7 @@
     }
 
     function setAuthedUI(authed) {
-      ['btnAuto', 'btnRefresh', 'btnRestart', 'btnLogout'].forEach(id => {
+      ['btnAuto', 'btnRefresh', 'btnRestart', 'btnRestartBoreTop', 'btnLogout'].forEach(id => {
         document.getElementById(id).classList.toggle('hide', !authed);
       });
       document.getElementById('authBox').classList.toggle('hide', authed);
@@ -1017,30 +1133,116 @@
         document.getElementById('authErr').classList.add('hide');
         setAuthedUI(true);
 
+        const cfLive = !!d.tunnelUrl;
+        const boreLive = !!(d.boreHost && d.borePort > 0);
+
         const pill = document.getElementById('livePill');
         const liveText = document.getElementById('liveText');
-        if (d.tunnelUrl) {
+        if (cfLive && boreLive) {
           pill.className = 'live-pill ok';
-          liveText.textContent = 'TUNNEL LIVE';
+          liveText.textContent = 'CF + BORE LIVE';
+        } else if (cfLive) {
+          pill.className = 'live-pill ok';
+          liveText.textContent = 'CF LIVE';
+        } else if (boreLive) {
+          pill.className = 'live-pill ok';
+          liveText.textContent = 'BORE LIVE';
         } else {
           pill.className = 'live-pill warn';
           liveText.textContent = 'DIRECT ONLY';
         }
 
         document.getElementById('sMode').textContent = d.mode + ' :' + d.port;
-        if (d.mcVersion && d.javaVersion) { document.getElementById('verBadge').textContent = 'MC ' + d.mcVersion.split('-')[0] + ' · JDK ' + d.javaVersion.split('.')[0]; }
+        if (d.mcVersion && d.javaVersion) {
+          document.getElementById('verBadge').textContent = 'MC ' + d.mcVersion.split('-')[0] + ' · JDK ' + d.javaVersion.split('.')[0];
+        }
         document.getElementById('sPath').textContent = 'WS Path: ' + d.path;
         document.getElementById('sConn').textContent = d.connections;
 
+        // TryCloudflare KPI
         const cfEl = document.getElementById('sCf');
-        if (d.tunnelUrl) {
-          cfEl.innerHTML = '<a href="' + d.tunnelUrl + '" target="_blank" rel="noopener">' + d.tunnelUrl.replace('https://', '') + '</a>';
+        if (cfLive) {
+          cfEl.innerHTML = '<a href="' + d.tunnelUrl + '/?key=' + encodeURIComponent(authKey) + '" target="_blank" rel="noopener">' + d.tunnelUrl.replace('https://', '') + '</a>';
           document.getElementById('sCfSub').textContent = 'HTTP/2 Connected';
         } else {
           cfEl.textContent = d.tunnelStatus || 'Disconnected';
           document.getElementById('sCfSub').textContent = 'Auto-reconnect active';
         }
 
+        // Bore.pub KPI & Section
+        const boreEl = document.getElementById('sBore');
+        const boreSub = document.getElementById('sBoreSub');
+        const boreBadge = document.getElementById('boreBadge');
+        const btnBoreDom = document.getElementById('btnBoreDomainPanel');
+        const btnBoreIp = document.getElementById('btnBoreIpv4Panel');
+
+        if (boreLive) {
+          const domAddr = d.boreHost + ':' + d.borePort;
+          const ipAddr = d.boreIpv4 ? (d.boreIpv4 + ':' + d.borePort) : '';
+          const domPanelUrl = d.boreDomainUrl + '/?key=' + encodeURIComponent(authKey);
+          const ipPanelUrl = d.boreIpv4Url ? (d.boreIpv4Url + '/?key=' + encodeURIComponent(authKey)) : '';
+
+          window._boreDomainAddr = domAddr;
+          window._boreIpv4Addr = ipAddr;
+          window._boreDomainPanelUrl = domPanelUrl;
+          window._boreIpv4PanelUrl = ipPanelUrl;
+
+          boreEl.innerHTML = '<a class="purple-link" href="' + domPanelUrl + '" target="_blank" rel="noopener">' + domAddr + '</a>';
+          boreSub.textContent = ipAddr ? ('IPv4: ' + ipAddr) : 'TCP Connected';
+
+          boreBadge.className = 'badge green';
+          boreBadge.textContent = 'LIVE · ' + domAddr;
+
+          btnBoreDom.href = domPanelUrl;
+          btnBoreDom.classList.remove('hide');
+          if (ipPanelUrl) {
+            btnBoreIp.href = ipPanelUrl;
+            btnBoreIp.classList.remove('hide');
+          } else {
+            btnBoreIp.classList.add('hide');
+          }
+
+          document.getElementById('boreDomainUri').value = d.boreDomainUri || '';
+          document.getElementById('boreIpv4Uri').value = d.boreIpv4Uri || 'IPv4 could not be resolved for ' + d.boreHost;
+          document.getElementById('boreTgDomainUri').value = d.boreTgDomainHttps || '';
+          document.getElementById('boreTgDomainOpen').href = d.boreTgDomainLink || '#';
+          document.getElementById('boreTgIpv4Uri').value = d.boreTgIpv4Https || '';
+          document.getElementById('boreTgIpv4Open').href = d.boreTgIpv4Link || '#';
+
+          document.getElementById('pBoreDomain').textContent = domAddr;
+          document.getElementById('pBoreIpv4').textContent = ipAddr || '-';
+          document.getElementById('pBoreDomainUrl').textContent = d.boreDomainUrl;
+          document.getElementById('pBoreIpv4Url').textContent = d.boreIpv4Url || '-';
+        } else {
+          window._boreDomainAddr = '';
+          window._boreIpv4Addr = '';
+          window._boreDomainPanelUrl = '';
+          window._boreIpv4PanelUrl = '';
+
+          boreEl.textContent = d.boreEnabled ? (d.boreStatus || 'Connecting...') : 'Disabled';
+          boreSub.textContent = d.boreEnabled ? 'Auto-reconnect active' : 'Enable in config.yml';
+
+          boreBadge.className = d.boreEnabled ? 'badge amber' : 'badge red';
+          boreBadge.textContent = d.boreEnabled ? (d.boreStatus || 'CONNECTING').toUpperCase() : 'DISABLED';
+
+          btnBoreDom.classList.add('hide');
+          btnBoreIp.classList.add('hide');
+
+          const waitMsg = d.boreEnabled ? 'Bore.pub tunnel is connecting... click Refresh in a few seconds.' : 'Bore.pub tunnel is disabled in config.yml.';
+          document.getElementById('boreDomainUri').value = waitMsg;
+          document.getElementById('boreIpv4Uri').value = waitMsg;
+          document.getElementById('boreTgDomainUri').value = waitMsg;
+          document.getElementById('boreTgDomainOpen').href = '#';
+          document.getElementById('boreTgIpv4Uri').value = waitMsg;
+          document.getElementById('boreTgIpv4Open').href = '#';
+
+          document.getElementById('pBoreDomain').textContent = '-';
+          document.getElementById('pBoreIpv4').textContent = '-';
+          document.getElementById('pBoreDomainUrl').textContent = '-';
+          document.getElementById('pBoreIpv4Url').textContent = '-';
+        }
+
+        // Outbound Proxy
         const parsed = parseOutboundString(d.proxyip);
         document.getElementById('sProxy').textContent = parsed.host ? (parsed.host + ':' + parsed.port) : 'Direct Only';
         document.getElementById('sProxySub').textContent = parsed.host ? (parsed.label + ' · ' + d.proxyipMode) : 'No proxy configured';
@@ -1192,7 +1394,18 @@
         showToast('Restarting TryCloudflare HTTP/2 tunnel...');
         setTimeout(() => refresh(false), 5000);
       } else {
-        showToast('Failed to restart tunnel', true);
+        showToast('Failed to restart TryCloudflare', true);
+      }
+    }
+
+    async function restartBore() {
+      const r = await fetch('/api/bore/restart?key=' + encodeURIComponent(authKey), { method: 'POST' });
+      if (r.ok) {
+        document.getElementById('sBore').textContent = 'Restarting...';
+        showToast('Restarting Bore.pub TCP tunnel...');
+        setTimeout(() => refresh(false), 4000);
+      } else {
+        showToast('Failed to restart Bore.pub tunnel', true);
       }
     }
 
@@ -1201,7 +1414,7 @@
     }
 
     function copyText(text, label) {
-      if (!text || text.startsWith('TryCloudflare tunnel is connecting')) {
+      if (!text || text.startsWith('TryCloudflare tunnel is') || text.startsWith('Bore.pub tunnel is') || text.startsWith('IPv4 could not')) {
         showToast('Nothing to copy yet', true);
         return;
       }
@@ -1209,7 +1422,7 @@
     }
 
     function openQr(title, uri) {
-      if (!uri || (!uri.startsWith('vless://') && !uri.startsWith('tg://') && !uri.startsWith('https://'))) {
+      if (!uri || (!uri.startsWith('vless://') && !uri.startsWith('tg://') && !uri.startsWith('https://') && !uri.startsWith('http://'))) {
         showToast('Link not ready yet', true);
         return;
       }

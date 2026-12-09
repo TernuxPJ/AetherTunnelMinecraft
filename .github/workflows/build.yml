@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional explicit version (e.g. 1.1.0). Leave empty to auto-increment patch."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -14,10 +19,37 @@ jobs:
   build:
     name: Build Universal JAR (JDK 8 Bytecode)
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout repository (full history)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve Next Semantic Version
+        id: ver
+        run: |
+          MANUAL="${{ github.event.inputs.version }}"
+          if [ -n "$MANUAL" ]; then
+            NEXT_VER="${MANUAL#v}"
+          else
+            LATEST=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+            if [ -z "$LATEST" ]; then
+              NEXT_VER="1.0.0"
+            else
+              CLEAN="${LATEST#v}"
+              MAJOR=$(echo "$CLEAN" | cut -d. -f1)
+              MINOR=$(echo "$CLEAN" | cut -d. -f2)
+              PATCH=$(echo "$CLEAN" | cut -d. -f3)
+              NEXT_VER="${MAJOR}.${MINOR}.$((PATCH + 1))"
+            fi
+          fi
+          echo "version=$NEXT_VER" >> "$GITHUB_OUTPUT"
+          echo "tag=v$NEXT_VER" >> "$GITHUB_OUTPUT"
+          echo "Resolved version: $NEXT_VER (tag: v$NEXT_VER)"
 
       - name: Set up JDK 8
         uses: actions/setup-java@v5
@@ -26,19 +58,27 @@ jobs:
           java-version: "8"
           cache: "maven"
 
+      - name: Stamp Version into pom.xml & plugin.yml
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          mvn -B versions:set -DnewVersion="$VER" -DgenerateBackupPoms=false
+          sed -i "s/^version: .*/version: $VER/" src/main/resources/plugin.yml
+
       - name: Build JAR with Maven
         run: mvn -B clean package
 
-      - name: Verify JAR size and contents
+      - name: Verify JAR name, size, and contents
         run: |
-          ls -lh target/AetherTunnel-*.jar
-          jar tf target/AetherTunnel-*.jar
+          JAR_FILE="target/AetherTunnel-${{ steps.ver.outputs.version }}.jar"
+          test -f "$JAR_FILE"
+          ls -lh "$JAR_FILE"
+          jar tf "$JAR_FILE"
 
       - name: Upload Plugin Artifact
         uses: actions/upload-artifact@v4
         with:
           name: AetherTunnel-Universal-JAR
-          path: target/AetherTunnel-*.jar
+          path: target/AetherTunnel-${{ steps.ver.outputs.version }}.jar
           if-no-files-found: error
 
   verify-jdks:
@@ -66,7 +106,8 @@ jobs:
       - name: Verify Java ${{ matrix.java }} Runtime & Class Bytecode
         run: |
           java -version
-          JAR_FILE=$(ls dist/AetherTunnel-*.jar | head -n 1)
+          JAR_FILE="dist/AetherTunnel-${{ needs.build.outputs.version }}.jar"
+          test -f "$JAR_FILE"
           jar tf "$JAR_FILE" | grep -q "com/aethertunnel/paper/AetherTunnelPlugin.class"
           jar tf "$JAR_FILE" | grep -q "web/panel.html"
           jar tf "$JAR_FILE" | grep -q "branding/aethertunnel-96.png"
@@ -91,11 +132,9 @@ jobs:
           name: AetherTunnel-Universal-JAR
           path: dist
 
-      - name: Create & Push Auto Version Tag
-        id: tag
+      - name: Create & Push Version Tag
         run: |
-          TAG="v1.0.${{ github.run_number }}"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          TAG="${{ needs.build.outputs.tag }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git rev-parse "$TAG" >/dev/null 2>&1; then
@@ -106,12 +145,12 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          name: "AetherTunnel ${{ steps.tag.outputs.tag }} (Universal MC 1.8.8–1.21.4+ · JDK 8–25)"
+          tag_name: ${{ needs.build.outputs.tag }}
+          name: "AetherTunnel ${{ needs.build.outputs.tag }}"
           generate_release_notes: true
           body: |
-            ### AetherTunnel `${{ steps.tag.outputs.tag }}`
+            ### AetherTunnel `${{ needs.build.outputs.tag }}`
             - **Universal Minecraft Compatibility:** Paper / Spigot / Purpur / Pufferfish `1.8.8`, `1.8.9`, `1.9.4`, `1.10.2`, `1.11.2`, `1.12.2`, `1.13.2`, `1.14.4`, `1.15.2`, `1.16.5`, `1.17.1`, `1.18.2`, `1.19.4`, `1.20.x`, `1.21.x+`
             - **Multi-JDK Verified:** Runs natively on **JDK 8, 11, 12, 17, 21, and 25** (Java 8 bytecode / class version 52, zero external dependencies)
             - **Embedded Features:** VLESS-over-WebSocket, Same-Port Telegram SOCKS5 Proxy (`tg://socks`), Outbound `SOCKS5` / `SOCKS4/4a` / `HTTP` / Default ProxyIP, TryCloudflare HTTP/2 Auto-Reconnect, and Obsidian Web Control Panel (`/web`).
-          files: dist/AetherTunnel-*.jar
+          files: dist/AetherTunnel-${{ needs.build.outputs.version }}.jar

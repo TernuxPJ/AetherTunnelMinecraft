@@ -97,8 +97,16 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
     private void handleStatus(CommandSender sender) {
         ConfigManager cfg = plugin.getConfigManager();
         CloudflaredManager cf = plugin.getCloudflaredManager();
+        BoreTunnelManager bore = plugin.getBoreTunnelManager();
         String proxyDisplay = cfg.getProxyIp().isEmpty() ? "disabled" : (cfg.getProxyIp() + " (" + cfg.getProxyIpMode() + ")");
         String cfDisplay = (cf != null && cf.isConnected()) ? cf.getTunnelUrl() : (cf != null ? cf.getStatusMessage() : "disabled");
+        String boreDisplay;
+        if (bore != null && bore.isConnected()) {
+            String ipPart = !bore.getIpv4Address().isEmpty() ? (" | IPv4: " + bore.getIpv4Address()) : "";
+            boreDisplay = bore.getDomainAddress() + ipPart;
+        } else {
+            boreDisplay = (bore != null) ? bore.getStatusMessage() : "disabled";
+        }
 
         sender.sendMessage(org.bukkit.ChatColor.GOLD + "=== AetherTunnel Status ===");
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Mode: " + org.bukkit.ChatColor.AQUA + plugin.getActiveMode());
@@ -107,7 +115,8 @@ public class ConfigCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "Path: " + org.bukkit.ChatColor.AQUA + cfg.getPath());
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "ProxyIP: " + org.bukkit.ChatColor.AQUA + proxyDisplay);
         sender.sendMessage(org.bukkit.ChatColor.GRAY + "TryCloudflare: " + org.bukkit.ChatColor.AQUA + cfDisplay);
-        sender.sendMessage(org.bukkit.ChatColor.GRAY + "Active WS Connections: " + org.bukkit.ChatColor.GREEN + plugin.getActiveConnectionCount());
+        sender.sendMessage(org.bukkit.ChatColor.GRAY + "Bore.pub: " + org.bukkit.ChatColor.LIGHT_PURPLE + boreDisplay);
+        sender.sendMessage(org.bukkit.ChatColor.GRAY + "Active Connections: " + org.bukkit.ChatColor.GREEN + plugin.getActiveConnectionCount());
     }
 
     private void handleOutputConfig(CommandSender sender) {

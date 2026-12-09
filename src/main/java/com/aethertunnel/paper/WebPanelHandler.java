@@ -180,6 +180,16 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
             return;
         }
 
+        if (HttpMethod.POST.equals(req.getMethod()) && "/api/bore/restart".equals(basePath)) {
+            if (!isAuthorized(req, query, cfg)) {
+                sendText(ctx, HttpResponseStatus.UNAUTHORIZED, "application/json; charset=UTF-8", "{\"error\":\"Invalid UUID key\"}");
+                return;
+            }
+            plugin.restartBoreTunnel();
+            sendText(ctx, HttpResponseStatus.OK, "application/json; charset=UTF-8", "{\"status\":\"restarting\"}");
+            return;
+        }
+
         if (HttpMethod.GET.equals(req.getMethod()) && "/sub".equals(basePath)) {
             if (!isAuthorized(req, query, cfg)) {
                 sendText(ctx, HttpResponseStatus.UNAUTHORIZED, "text/plain; charset=UTF-8", "Unauthorized");
@@ -208,6 +218,13 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
         if (cf != null && cf.isConnected()) {
             lines.append(cfg.buildTunnelVlessUri(cf.getTunnelHost())).append("\n");
         }
+        BoreTunnelManager bore = plugin.getBoreTunnelManager();
+        if (bore != null && bore.isConnected()) {
+            lines.append(cfg.buildBoreDomainVlessUri(bore.getBoreHost(), bore.getBorePort())).append("\n");
+            if (bore.getBoreIpv4() != null && !bore.getBoreIpv4().isEmpty()) {
+                lines.append(cfg.buildBoreIpv4VlessUri(bore.getBoreIpv4(), bore.getBorePort())).append("\n");
+            }
+        }
         lines.append(cfg.buildVlessUri(plugin.getActivePort())).append("\n");
         return Base64.getEncoder().encodeToString(lines.toString().getBytes(StandardCharsets.UTF_8));
     }
@@ -218,12 +235,29 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
         String tunnelHost = (cf != null && cf.isConnected()) ? cf.getTunnelHost() : "";
         String tunnelStatus = (cf != null) ? cf.getStatusMessage() : "Disabled";
 
+        BoreTunnelManager bore = plugin.getBoreTunnelManager();
+        boolean boreConnected = (bore != null && bore.isConnected());
+        String boreStatus = (bore != null) ? bore.getStatusMessage() : "Disabled";
+        String boreHost = boreConnected ? bore.getBoreHost() : "";
+        String boreIpv4 = boreConnected ? bore.getBoreIpv4() : "";
+        int borePort = boreConnected ? bore.getBorePort() : -1;
+        String boreDomainUrl = boreConnected ? bore.getDomainUrl() : "";
+        String boreIpv4Url = boreConnected ? bore.getIpv4Url() : "";
+        String boreDomainUri = boreConnected ? cfg.buildBoreDomainVlessUri(boreHost, borePort) : "";
+        String boreIpv4Uri = (boreConnected && !boreIpv4.isEmpty()) ? cfg.buildBoreIpv4VlessUri(boreIpv4, borePort) : "";
+        String boreTgDomainLink = boreConnected ? cfg.buildCustomTelegramSocksLink(boreHost, borePort) : "";
+        String boreTgDomainHttps = boreConnected ? cfg.buildCustomTelegramHttpsLink(boreHost, borePort) : "";
+        String boreTgIpv4Link = (boreConnected && !boreIpv4.isEmpty()) ? cfg.buildCustomTelegramSocksLink(boreIpv4, borePort) : "";
+        String boreTgIpv4Https = (boreConnected && !boreIpv4.isEmpty()) ? cfg.buildCustomTelegramHttpsLink(boreIpv4, borePort) : "";
+
         int activePort = plugin.getActivePort();
         String directUri = cfg.buildVlessUri(activePort);
         String tunnelUri = !tunnelHost.isEmpty() ? cfg.buildTunnelVlessUri(tunnelHost) : "";
         String subUrl = !tunnelUrl.isEmpty()
                 ? (tunnelUrl + "/sub?key=" + cfg.getUuid().toString())
-                : ("http://" + cfg.getEffectiveHost() + ":" + activePort + "/sub?key=" + cfg.getUuid().toString());
+                : (!boreDomainUrl.isEmpty()
+                    ? (boreDomainUrl + "/sub?key=" + cfg.getUuid().toString())
+                    : ("http://" + cfg.getEffectiveHost() + ":" + activePort + "/sub?key=" + cfg.getUuid().toString()));
 
         String tgLink = cfg.buildTelegramSocksLink(activePort);
         String tgHttpsLink = cfg.buildTelegramHttpsLink(activePort);
@@ -254,6 +288,19 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
                 + "\"directUri\":\"" + escapeJson(directUri) + "\","
                 + "\"tunnelUri\":\"" + escapeJson(tunnelUri) + "\","
                 + "\"subUrl\":\"" + escapeJson(subUrl) + "\","
+                + "\"boreEnabled\":" + cfg.isBoreEnabled() + ","
+                + "\"boreStatus\":\"" + escapeJson(boreStatus) + "\","
+                + "\"boreHost\":\"" + escapeJson(boreHost) + "\","
+                + "\"boreIpv4\":\"" + escapeJson(boreIpv4) + "\","
+                + "\"borePort\":" + borePort + ","
+                + "\"boreDomainUrl\":\"" + escapeJson(boreDomainUrl) + "\","
+                + "\"boreIpv4Url\":\"" + escapeJson(boreIpv4Url) + "\","
+                + "\"boreDomainUri\":\"" + escapeJson(boreDomainUri) + "\","
+                + "\"boreIpv4Uri\":\"" + escapeJson(boreIpv4Uri) + "\","
+                + "\"boreTgDomainLink\":\"" + escapeJson(boreTgDomainLink) + "\","
+                + "\"boreTgDomainHttps\":\"" + escapeJson(boreTgDomainHttps) + "\","
+                + "\"boreTgIpv4Link\":\"" + escapeJson(boreTgIpv4Link) + "\","
+                + "\"boreTgIpv4Https\":\"" + escapeJson(boreTgIpv4Https) + "\","
                 + "\"tgEnabled\":" + cfg.isTelegramProxyEnabled() + ","
                 + "\"tgUser\":\"" + escapeJson(cfg.getTelegramUser()) + "\","
                 + "\"tgPass\":\"" + escapeJson(cfg.getTelegramPass()) + "\","

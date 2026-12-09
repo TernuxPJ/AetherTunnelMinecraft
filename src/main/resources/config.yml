@@ -25,6 +25,12 @@ web-panel: true
 # Automatically download/run Cloudflare Quick Tunnel (trycloudflare.com) over HTTP/2 with auto-reconnect
 trycloudflare: true
 
+# Automatically download/run Bore.pub raw TCP tunnel (exposes VLESS-WS, Web Panel & Telegram SOCKS5 via Domain + IPv4)
+bore:
+  enabled: true
+  server: "bore.pub"
+  port: 0
+
 # Single default outbound ProxyIP or custom SOCKS5 / SOCKS4 / HTTP proxy:
 #   Default CF ProxyIP:  "ProxyIP.CMLiussss.net:443"
 #   Real SOCKS5 Proxy:   "socks5://user:pass@host:1080" (or "socks5://host:1080")

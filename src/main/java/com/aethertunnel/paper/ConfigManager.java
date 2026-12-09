@@ -44,6 +44,9 @@ public class ConfigManager {
     private volatile String address = "";
     private volatile boolean webPanelEnabled = true;
     private volatile boolean tryCloudflareEnabled = true;
+    private volatile boolean boreEnabled = true;
+    private volatile String boreServer = "bore.pub";
+    private volatile int boreRequestedPort = 0;
     private volatile String proxyIp = "ProxyIP.CMLiussss.net:443";
     private volatile String proxyIpMode = "fallback";
     private volatile List<String> proxyIpPresets = new ArrayList<String>(DEFAULT_CMLIUSSSS_PROXIES);
@@ -123,6 +126,13 @@ public class ConfigManager {
 
         this.webPanelEnabled = cfg.getBoolean("web-panel", true);
         this.tryCloudflareEnabled = cfg.getBoolean("trycloudflare", true);
+
+        // Bore.pub raw TCP tunnel settings
+        this.boreEnabled = cfg.getBoolean("bore.enabled", true);
+        String rawBoreServer = cfg.getString("bore.server", "bore.pub");
+        this.boreServer = (rawBoreServer == null || rawBoreServer.trim().isEmpty()) ? "bore.pub" : rawBoreServer.trim();
+        int rawBorePort = cfg.getInt("bore.port", 0);
+        this.boreRequestedPort = (rawBorePort >= 0 && rawBorePort <= 65535) ? rawBorePort : 0;
 
         String rawProxyIp = cfg.getString("proxyip", "ProxyIP.CMLiussss.net:443");
         this.proxyIp = rawProxyIp == null ? "" : rawProxyIp.trim();
@@ -312,6 +322,22 @@ public class ConfigManager {
         return buildCustomVlessUri(serverAddr, cleanHost, 443, true, proxyIp, remark + "-CF");
     }
 
+    public String buildBoreDomainVlessUri(String boreHost, int borePort) {
+        if (boreHost == null || boreHost.trim().isEmpty() || borePort <= 0) {
+            return "";
+        }
+        String cleanHost = boreHost.trim();
+        return buildCustomVlessUri(cleanHost, cleanHost, borePort, false, proxyIp, remark + "-Bore-Domain");
+    }
+
+    public String buildBoreIpv4VlessUri(String boreIpv4, int borePort) {
+        if (boreIpv4 == null || boreIpv4.trim().isEmpty() || borePort <= 0) {
+            return "";
+        }
+        String cleanIp = boreIpv4.trim();
+        return buildCustomVlessUri(cleanIp, cleanIp, borePort, false, proxyIp, remark + "-Bore-IPv4");
+    }
+
     public String buildCustomVlessUri(String serverAddr, String hostHeader, int publicPort, boolean useTls, String proxyParam, String nodeRemark) {
         String authorityAddr = (serverAddr.contains(":") && !serverAddr.startsWith("[")) ? ("[" + serverAddr + "]") : serverAddr;
         String security = useTls ? "tls" : "none";
@@ -337,19 +363,29 @@ public class ConfigManager {
     }
 
     public String buildTelegramSocksLink(int activePort) {
-        String host = getEffectiveHost();
-        int p = activePort > 0 ? activePort : Bukkit.getPort();
-        return "tg://socks?server=" + urlEncode(host)
-                + "&port=" + p
+        return buildCustomTelegramSocksLink(getEffectiveHost(), activePort > 0 ? activePort : Bukkit.getPort());
+    }
+
+    public String buildTelegramHttpsLink(int activePort) {
+        return buildCustomTelegramHttpsLink(getEffectiveHost(), activePort > 0 ? activePort : Bukkit.getPort());
+    }
+
+    public String buildCustomTelegramSocksLink(String host, int port) {
+        if (host == null || host.trim().isEmpty() || port <= 0) {
+            return "";
+        }
+        return "tg://socks?server=" + urlEncode(host.trim())
+                + "&port=" + port
                 + "&user=" + urlEncode(telegramUser)
                 + "&pass=" + urlEncode(telegramPass);
     }
 
-    public String buildTelegramHttpsLink(int activePort) {
-        String host = getEffectiveHost();
-        int p = activePort > 0 ? activePort : Bukkit.getPort();
-        return "https://t.me/socks?server=" + urlEncode(host)
-                + "&port=" + p
+    public String buildCustomTelegramHttpsLink(String host, int port) {
+        if (host == null || host.trim().isEmpty() || port <= 0) {
+            return "";
+        }
+        return "https://t.me/socks?server=" + urlEncode(host.trim())
+                + "&port=" + port
                 + "&user=" + urlEncode(telegramUser)
                 + "&pass=" + urlEncode(telegramPass);
     }
@@ -417,6 +453,18 @@ public class ConfigManager {
 
     public boolean isTryCloudflareEnabled() {
         return tryCloudflareEnabled;
+    }
+
+    public boolean isBoreEnabled() {
+        return boreEnabled;
+    }
+
+    public String getBoreServer() {
+        return boreServer;
+    }
+
+    public int getBoreRequestedPort() {
+        return boreRequestedPort;
     }
 
     public String getProxyIp() {

@@ -13,6 +13,7 @@ public class AetherTunnelPlugin extends JavaPlugin {
     private NettyInjector nettyInjector;
     private StandaloneWsServer standaloneWsServer;
     private CloudflaredManager cloudflaredManager;
+    private BoreTunnelManager boreTunnelManager;
     private ChannelGroup activeChannels;
 
     private volatile String activeMode = "none";
@@ -24,6 +25,7 @@ public class AetherTunnelPlugin extends JavaPlugin {
         this.configManager = new ConfigManager(this);
         this.configManager.load();
         this.cloudflaredManager = new CloudflaredManager(this);
+        this.boreTunnelManager = new BoreTunnelManager(this);
 
         PluginCommand configCmd = getCommand("config");
         if (configCmd != null) {
@@ -68,6 +70,15 @@ public class AetherTunnelPlugin extends JavaPlugin {
         }
     }
 
+    public synchronized void restartBoreTunnel() {
+        if (boreTunnelManager != null) {
+            boreTunnelManager.stop();
+            if (configManager.isBoreEnabled() && activePort > 0) {
+                boreTunnelManager.startAsync(activePort);
+            }
+        }
+    }
+
     private synchronized void startNetworking() {
         String configuredMode = configManager.getMode();
         int configuredPort = configManager.getPort();
@@ -92,7 +103,7 @@ public class AetherTunnelPlugin extends JavaPlugin {
                     this.activeMode = "separate-port";
                     this.activePort = configuredPort;
                     getLogger().info("Auto mode bound separate-port listener on port " + activePort + " (path: " + wsPath + ").");
-                    startTunnelIfEnabled();
+                    startTunnelsIfEnabled();
                     return;
                 }
                 getLogger().warning("Auto mode could not bind port " + configuredPort + ". Falling back to same-port mode.");
@@ -123,12 +134,18 @@ public class AetherTunnelPlugin extends JavaPlugin {
             }
         }
 
-        startTunnelIfEnabled();
+        startTunnelsIfEnabled();
     }
 
-    private void startTunnelIfEnabled() {
-        if (activePort > 0 && configManager.isTryCloudflareEnabled() && cloudflaredManager != null) {
+    private void startTunnelsIfEnabled() {
+        if (activePort <= 0) {
+            return;
+        }
+        if (configManager.isTryCloudflareEnabled() && cloudflaredManager != null) {
             cloudflaredManager.startAsync(activePort);
+        }
+        if (configManager.isBoreEnabled() && boreTunnelManager != null) {
+            boreTunnelManager.startAsync(activePort);
         }
     }
 
@@ -153,6 +170,9 @@ public class AetherTunnelPlugin extends JavaPlugin {
     private synchronized void stopNetworking() {
         if (cloudflaredManager != null) {
             cloudflaredManager.stop();
+        }
+        if (boreTunnelManager != null) {
+            boreTunnelManager.stop();
         }
         if (nettyInjector != null) {
             nettyInjector.detach();
@@ -179,6 +199,10 @@ public class AetherTunnelPlugin extends JavaPlugin {
 
     public CloudflaredManager getCloudflaredManager() {
         return cloudflaredManager;
+    }
+
+    public BoreTunnelManager getBoreTunnelManager() {
+        return boreTunnelManager;
     }
 
     public String getActiveMode() {

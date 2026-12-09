@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Universal Embedded VLESS-WS, Telegram SOCKS5 Proxy &amp; Obsidian Control Panel for Minecraft Servers</strong><br/>
-  Minecraft 1.8.8 – 1.21.4+ · JDK 8 / 11 / 12 / 17 / 21 / 25 · Zero External Dependencies · TryCloudflare HTTP/2
+  Minecraft 1.8.8 – 1.21.4+ · JDK 8 / 11 / 12 / 17 / 21 / 25 · Zero External Dependencies · TryCloudflare HTTP/2 + Bore.pub TCP
 </p>
 
 <p align="center">
@@ -43,6 +43,7 @@ It embeds a complete **VLESS v0 over WebSocket** server, an authenticated **Same
 - **Obsidian Control Panel (`/web`):** Fixed-header/fixed-footer Obsidian UI with Google Fonts (`Inter`, `Plus Jakarta Sans`, `JetBrains Mono`), live MC & JDK version badge, active connection counter, one-click VLESS/Subscription/Telegram links, and QR codes.
 - **Full Outbound Proxy Support (`ProxyIP`, `SOCKS5`, `SOCKS4/4a`, `HTTP`):** Single clean default ProxyIP (`ProxyIP.CMLiussss.net:443`) with zero Fastly/non-CF TLS SAN errors, plus full authenticated `SOCKS5`, `SOCKS4/4a`, and `HTTP CONNECT` outbound routing to exit from any country.
 - **TryCloudflare HTTP/2 Auto-Reconnect:** Runs `cloudflared` over `--protocol http2` (TCP/443 instead of blocked UDP/QUIC) with exponential-backoff auto-reconnect and one-click panel restart.
+- **Bore.pub Raw TCP Tunnel (Domain + IPv4):** Auto-downloads and extracts `bore` (`v0.6.0`) in pure Java 8, exposing **VLESS-WS**, **Obsidian Web Panel**, and **Telegram SOCKS5 Proxy (`tg://socks`)** over both `bore.pub:<port>` and its resolved IPv4 address.
 
 ---
 
@@ -68,6 +69,7 @@ It embeds a complete **VLESS v0 over WebSocket** server, an authenticated **Same
 | **Telegram Proxy** | RFC 1928 / 1929 SOCKS5 | Same Port | Authenticated (`user`/`pass`) SOCKS5 server with one-click `tg://socks`, `https://t.me/socks`, and QR codes for Telegram Android, iOS & Desktop. |
 | **Outbound Relay** | `ProxyIP` · `SOCKS5` · `SOCKS4/4a` · `HTTP` | Configurable | Raw CF ProxyIP dials direct first (zero Fastly SAN errors); real `SOCKS5`/`SOCKS4`/`HTTP` proxies route 100% of traffic in `always` mode. |
 | **TryCloudflare Tunnel** | Cloudflare Quick Tunnel (`http2`) | HTTPS `443` Edge TLS | Exposes `/ws` and `/panel` over `*.trycloudflare.com` via TCP/443 HTTP/2 with automatic reconnect. |
+| **Bore.pub TCP Tunnel** | Raw TCP (`ekzhang/bore`) | Dynamic or fixed `bore.port` | Exposes VLESS-WS, Obsidian Web Panel, and **Telegram SOCKS5** over both `bore.pub:<port>` (Domain) and resolved IPv4 with auto-reconnect. |
 
 ---
 

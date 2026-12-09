@@ -12,6 +12,8 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +21,7 @@ import java.util.Locale;
 public class WebCommand implements CommandExecutor, TabCompleter {
 
     private static final String PERMISSION = "wsconfig.admin";
+    private static final List<String> RESTART_TARGETS = Arrays.asList("all", "cf", "bore");
 
     private final AetherTunnelPlugin plugin;
 
@@ -34,8 +37,18 @@ public class WebCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length > 0 && "restart".equalsIgnoreCase(args[0])) {
-            plugin.restartTunnel();
-            sender.sendMessage(org.bukkit.ChatColor.GREEN + "[AetherTunnel] Restarting TryCloudflare tunnel... Run /web in a few seconds.");
+            String target = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "all";
+            if ("bore".equals(target)) {
+                plugin.restartBoreTunnel();
+                sender.sendMessage(org.bukkit.ChatColor.GREEN + "[AetherTunnel] Restarting Bore.pub tunnel... Run /web in a few seconds.");
+            } else if ("cf".equals(target) || "cloudflare".equals(target)) {
+                plugin.restartTunnel();
+                sender.sendMessage(org.bukkit.ChatColor.GREEN + "[AetherTunnel] Restarting TryCloudflare tunnel... Run /web in a few seconds.");
+            } else {
+                plugin.restartTunnel();
+                plugin.restartBoreTunnel();
+                sender.sendMessage(org.bukkit.ChatColor.GREEN + "[AetherTunnel] Restarting TryCloudflare & Bore.pub tunnels... Run /web in a few seconds.");
+            }
             return true;
         }
 
@@ -46,15 +59,23 @@ public class WebCommand implements CommandExecutor, TabCompleter {
         }
 
         CloudflaredManager cf = plugin.getCloudflaredManager();
+        BoreTunnelManager bore = plugin.getBoreTunnelManager();
         String key = cfg.getUuid().toString();
         String directUrl = "http://" + cfg.getEffectiveHost() + ":" + plugin.getActivePort() + "/?key=" + key;
         String cfUrl = (cf != null && cf.isConnected()) ? (cf.getTunnelUrl() + "/?key=" + key) : "";
-        String primaryUrl = !cfUrl.isEmpty() ? cfUrl : directUrl;
+        String boreDomainUrl = (bore != null && bore.isConnected()) ? (bore.getDomainUrl() + "/?key=" + key) : "";
+        String boreIpv4Url = (bore != null && bore.isConnected() && !bore.getIpv4Url().isEmpty()) ? (bore.getIpv4Url() + "/?key=" + key) : "";
+        String primaryUrl = !cfUrl.isEmpty() ? cfUrl : (!boreDomainUrl.isEmpty() ? boreDomainUrl : directUrl);
 
-        plugin.getLogger().info("[Web Panel] Primary URL: " + primaryUrl);
-        if (!cfUrl.isEmpty()) {
-            plugin.getLogger().info("[Web Panel] Direct URL:  " + directUrl);
+        plugin.getLogger().info("[Web Panel] Primary URL:     " + primaryUrl);
+        if (!boreDomainUrl.isEmpty()) {
+            plugin.getLogger().info("[Web Panel] Bore Domain URL: " + boreDomainUrl);
         }
+        if (!boreIpv4Url.isEmpty()) {
+            plugin.getLogger().info("[Web Panel] Bore IPv4 URL:   " + boreIpv4Url);
+        }
+        plugin.getLogger().info("[Web Panel] Direct URL:      " + directUrl);
+
         try {
             cfg.writeLatestFile("latest-web.txt", primaryUrl);
         } catch (IOException ignored) {
@@ -77,9 +98,22 @@ public class WebCommand implements CommandExecutor, TabCompleter {
                 player.spigot().sendMessage(cfInfo);
             }
 
+            if (!boreDomainUrl.isEmpty()) {
+                sendClickableLink(player, "Bore.pub (Domain): ", boreDomainUrl, ChatColor.LIGHT_PURPLE);
+            } else if (cfg.isBoreEnabled()) {
+                String bStatus = (bore != null) ? bore.getStatusMessage() : "Disabled";
+                TextComponent boreInfo = new TextComponent("Bore.pub: " + bStatus);
+                boreInfo.setColor(ChatColor.YELLOW);
+                player.spigot().sendMessage(boreInfo);
+            }
+
+            if (!boreIpv4Url.isEmpty()) {
+                sendClickableLink(player, "Bore.pub (IPv4): ", boreIpv4Url, ChatColor.LIGHT_PURPLE);
+            }
+
             sendClickableLink(player, "Direct Panel: ", directUrl, ChatColor.AQUA);
 
-            TextComponent note = new TextComponent("Click a link above to open in your browser (also saved to plugins/" + plugin.getName() + "/latest-web.txt).");
+            TextComponent note = new TextComponent("Click any link above to open (also saved to plugins/" + plugin.getName() + "/latest-web.txt).");
             note.setColor(ChatColor.GRAY);
             player.spigot().sendMessage(note);
         } else {
@@ -89,7 +123,15 @@ public class WebCommand implements CommandExecutor, TabCompleter {
             } else {
                 sender.sendMessage("TryCloudflare: " + (cf != null ? cf.getStatusMessage() : "Disabled"));
             }
-            sender.sendMessage("Direct Panel: " + directUrl);
+            if (!boreDomainUrl.isEmpty()) {
+                sender.sendMessage("Bore.pub (Domain): " + boreDomainUrl);
+            } else {
+                sender.sendMessage("Bore.pub: " + (bore != null ? bore.getStatusMessage() : "Disabled"));
+            }
+            if (!boreIpv4Url.isEmpty()) {
+                sender.sendMessage("Bore.pub (IPv4):   " + boreIpv4Url);
+            }
+            sender.sendMessage("Direct Panel:      " + directUrl);
         }
 
         return true;
@@ -124,6 +166,16 @@ public class WebCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 1 && "restart".startsWith(args[0].toLowerCase(Locale.ROOT))) {
             return Collections.singletonList("restart");
+        }
+        if (args.length == 2 && "restart".equalsIgnoreCase(args[0])) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            List<String> matches = new ArrayList<String>();
+            for (String t : RESTART_TARGETS) {
+                if (t.startsWith(prefix)) {
+                    matches.add(t);
+                }
+            }
+            return matches;
         }
         return Collections.emptyList();
     }
