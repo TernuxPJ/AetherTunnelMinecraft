@@ -106,8 +106,7 @@ public class WebCommand implements CommandExecutor, TabCompleter {
         link.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url));
         link.setHoverEvent(new HoverEvent(
                 HoverEvent.Action.SHOW_TEXT,
-                new ComponentBuilder("Click to open Web Panel:
-")
+                new ComponentBuilder("Click to open Web Panel:\n")
                         .color(ChatColor.YELLOW)
                         .append(url)
                         .color(ChatColor.WHITE)

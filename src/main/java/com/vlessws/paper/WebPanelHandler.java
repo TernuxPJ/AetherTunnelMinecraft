@@ -49,7 +49,7 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
             query = uri.substring(qIdx + 1);
         }
 
-        ConfigManager cfg = plugin.getConfigManager();
+        final ConfigManager cfg = plugin.getConfigManager();
         String wsPath = cfg.getPath();
 
         // 1. WebSocket Upgrade Requests -> strictly validate basePath and forward to WebSocketServerProtocolHandler
@@ -85,7 +85,7 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
 
         if (HttpMethod.GET.equals(req.getMethod()) && "/api/status".equals(basePath)) {
             if (!isAuthorized(req, query, cfg)) {
-                sendText(ctx, HttpResponseStatus.UNAUTHORIZED, "application/json; charset=UTF-8", "{"error":"Invalid UUID key"}");
+                sendText(ctx, HttpResponseStatus.UNAUTHORIZED, "application/json; charset=UTF-8", "{\"error\":\"Invalid UUID key\"}");
                 return;
             }
             sendText(ctx, HttpResponseStatus.OK, "application/json; charset=UTF-8", buildStatusJson(cfg));
@@ -94,7 +94,7 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
 
         if (HttpMethod.POST.equals(req.getMethod()) && "/api/proxyip".equals(basePath)) {
             if (!isAuthorized(req, query, cfg)) {
-                sendText(ctx, HttpResponseStatus.UNAUTHORIZED, "application/json; charset=UTF-8", "{"error":"Invalid UUID key"}");
+                sendText(ctx, HttpResponseStatus.UNAUTHORIZED, "application/json; charset=UTF-8", "{\"error\":\"Invalid UUID key\"}");
                 return;
             }
             String body = req.content().toString(StandardCharsets.UTF_8);
@@ -105,18 +105,18 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
             }
             newProxy = newProxy.trim();
             if (!newProxy.isEmpty() && VlessWebSocketHandler.ProxyEndpoint.parse(newProxy, 443) == null) {
-                sendText(ctx, HttpResponseStatus.BAD_REQUEST, "application/json; charset=UTF-8", "{"error":"Invalid ProxyIP format"}");
+                sendText(ctx, HttpResponseStatus.BAD_REQUEST, "application/json; charset=UTF-8", "{\"error\":\"Invalid ProxyIP format\"}");
                 return;
             }
             final String finalProxy = newProxy;
             final String finalMode = newMode;
+            cfg.saveProxyIp(finalProxy, finalMode);
             Bukkit.getScheduler().runTask(plugin, new Runnable() {
                 @Override
                 public void run() {
                     cfg.saveProxyIp(finalProxy, finalMode);
                 }
             });
-            cfg.saveProxyIp(finalProxy, finalMode);
             sendText(ctx, HttpResponseStatus.OK, "application/json; charset=UTF-8", buildStatusJson(cfg));
             return;
         }
@@ -147,11 +147,9 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
         StringBuilder lines = new StringBuilder();
         CloudflaredManager cf = plugin.getCloudflaredManager();
         if (cf != null && cf.isConnected()) {
-            lines.append(cfg.buildTunnelVlessUri(cf.getTunnelHost())).append("
-");
+            lines.append(cfg.buildTunnelVlessUri(cf.getTunnelHost())).append("\n");
         }
-        lines.append(cfg.buildVlessUri(plugin.getActivePort())).append("
-");
+        lines.append(cfg.buildVlessUri(plugin.getActivePort())).append("\n");
         return Base64.getEncoder().encodeToString(lines.toString().getBytes(StandardCharsets.UTF_8));
     }
 
@@ -173,25 +171,25 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
             if (i > 0) {
                 presetsJson.append(",");
             }
-            presetsJson.append(""").append(escapeJson(presets.get(i))).append(""");
+            presetsJson.append("\"").append(escapeJson(presets.get(i))).append("\"");
         }
         presetsJson.append("]");
 
         return "{"
-                + ""mode":"" + escapeJson(plugin.getActiveMode()) + "","
-                + ""port":" + plugin.getActivePort() + ","
-                + ""host":"" + escapeJson(cfg.getEffectiveHost()) + "","
-                + ""path":"" + escapeJson(cfg.getPath()) + "","
-                + ""uuid":"" + escapeJson(cfg.getUuid().toString()) + "","
-                + ""connections":" + plugin.getActiveConnectionCount() + ","
-                + ""proxyip":"" + escapeJson(cfg.getProxyIp()) + "","
-                + ""proxyipMode":"" + escapeJson(cfg.getProxyIpMode()) + "","
-                + ""tunnelUrl":"" + escapeJson(tunnelUrl) + "","
-                + ""tunnelStatus":"" + escapeJson(tunnelStatus) + "","
-                + ""directUri":"" + escapeJson(directUri) + "","
-                + ""tunnelUri":"" + escapeJson(tunnelUri) + "","
-                + ""subUrl":"" + escapeJson(subUrl) + "","
-                + ""presets":" + presetsJson.toString()
+                + "\"mode\":\"" + escapeJson(plugin.getActiveMode()) + "\","
+                + "\"port\":" + plugin.getActivePort() + ","
+                + "\"host\":\"" + escapeJson(cfg.getEffectiveHost()) + "\","
+                + "\"path\":\"" + escapeJson(cfg.getPath()) + "\","
+                + "\"uuid\":\"" + escapeJson(cfg.getUuid().toString()) + "\","
+                + "\"connections\":" + plugin.getActiveConnectionCount() + ","
+                + "\"proxyip\":\"" + escapeJson(cfg.getProxyIp()) + "\","
+                + "\"proxyipMode\":\"" + escapeJson(cfg.getProxyIpMode()) + "\","
+                + "\"tunnelUrl\":\"" + escapeJson(tunnelUrl) + "\","
+                + "\"tunnelStatus\":\"" + escapeJson(tunnelStatus) + "\","
+                + "\"directUri\":\"" + escapeJson(directUri) + "\","
+                + "\"tunnelUri\":\"" + escapeJson(tunnelUri) + "\","
+                + "\"subUrl\":\"" + escapeJson(subUrl) + "\","
+                + "\"presets\":" + presetsJson.toString()
                 + "}";
     }
 
@@ -226,12 +224,11 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             switch (c) {
-                case '"': sb.append("\""); break;
-                case '\': sb.append("\\"); break;
-                case '
-': sb.append("\n"); break;
-                case '': sb.append("\r"); break;
-                case '	': sb.append("\t"); break;
+                case '\"': sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
                 default: sb.append(c);
             }
         }
@@ -293,10 +290,10 @@ public class WebPanelHandler extends SimpleChannelInboundHandler<FullHttpRequest
             + "<div class='card'><h2>VLESS Configs (One-Click Copy)</h2>"
             + "<div id='cfUriWrap'><div style='font-size:12px;color:var(--ok);margin-bottom:4px'>TryCloudflare TLS URI (Recommended)</div>"
             + "<textarea id='cfUri' readonly></textarea>"
-            + "<div class='row'><button class='ok' onclick="copyEl('cfUri')">Copy TryCloudflare URI</button><button class='sec' onclick="copyText(window._subUrl)">Copy Subscription URL</button></div></div>"
+            + "<div class='row'><button class='ok' onclick=\"copyEl('cfUri')\">Copy TryCloudflare URI</button><button class='sec' onclick=\"copyText(window._subUrl)\">Copy Subscription URL</button></div></div>"
             + "<div style='font-size:12px;color:var(--muted);margin:12px 0 4px'>Direct Server URI</div>"
             + "<textarea id='dirUri' readonly></textarea>"
-            + "<div class='row'><button onclick="copyEl('dirUri')">Copy Direct URI</button><button class='sec' onclick='refresh()'>Refresh</button></div>"
+            + "<div class='row'><button onclick=\"copyEl('dirUri')\">Copy Direct URI</button><button class='sec' onclick='refresh()'>Refresh</button></div>"
             + "<div id='copyMsg' class='msg'></div></div>"
             + "<div class='card'><h2>CMLiussss ProxyIP Manager</h2>"
             + "<div id='presets' class='row' style='margin-bottom:10px'></div>"

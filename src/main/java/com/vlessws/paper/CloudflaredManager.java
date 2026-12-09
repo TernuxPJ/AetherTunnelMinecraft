@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 public class CloudflaredManager {
 
-    private static final Pattern TUNNEL_URL_PATTERN = Pattern.compile("https://[a-zA-Z0-9-]+\.trycloudflare\.com");
+    private static final Pattern TUNNEL_URL_PATTERN = Pattern.compile("https://[a-zA-Z0-9-]+\\.trycloudflare\\.com");
     private static final String DOWNLOAD_BASE = "https://github.com/cloudflare/cloudflared/releases/latest/download/";
 
     private final VlessWsPlugin plugin;
@@ -125,7 +125,6 @@ public class CloudflaredManager {
     }
 
     private String resolveOrDownloadBinary() {
-        // 1. Check if cloudflared is already available on system PATH
         if (isCommandAvailable("cloudflared")) {
             return "cloudflared";
         }
