@@ -13,6 +13,7 @@ import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.handler.timeout.IdleStateHandler;
 import org.bukkit.Bukkit;
 
 import java.lang.reflect.Field;
@@ -242,6 +243,7 @@ public class NettyInjector {
             }
 
             ConfigManager cfg = plugin.getConfigManager();
+            pipeline.addLast("idle-state", new IdleStateHandler(0, 0, 300));
             pipeline.addLast("http-codec", new HttpServerCodec());
             pipeline.addLast("http-aggregator", new HttpObjectAggregator(65536));
             pipeline.addLast("web-panel-router", new WebPanelHandler(plugin));

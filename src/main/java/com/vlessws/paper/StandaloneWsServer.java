@@ -13,6 +13,7 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.handler.timeout.IdleStateHandler;
 
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
@@ -52,6 +53,7 @@ public class StandaloneWsServer {
                         protected void initChannel(SocketChannel ch) {
                             ConfigManager cfg = plugin.getConfigManager();
                             ChannelPipeline pipeline = ch.pipeline();
+                            pipeline.addLast("idle-state", new IdleStateHandler(0, 0, 300));
                             pipeline.addLast("http-codec", new HttpServerCodec());
                             pipeline.addLast("http-aggregator", new HttpObjectAggregator(65536));
                             pipeline.addLast("web-panel-router", new WebPanelHandler(plugin));

@@ -16,6 +16,7 @@ import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.util.AttributeKey;
 import io.netty.util.ReferenceCountUtil;
 
@@ -57,6 +58,9 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
         if (evt == WebSocketServerProtocolHandler.ServerHandshakeStateEvent.HANDSHAKE_COMPLETE) {
             activeChannels.add(ctx.channel());
+        } else if (evt instanceof IdleStateEvent) {
+            ctx.close();
+            return;
         }
         super.userEventTriggered(ctx, evt);
     }
@@ -192,15 +196,18 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                 ? overrideProxy
                 : configManager.getProxyIp();
         ProxyEndpoint proxyEndpoint = ProxyEndpoint.parse(effectiveProxyRaw, targetPort);
+        ProxyEndpoint directEndpoint = new ProxyEndpoint(targetHost, targetPort);
 
         if (proxyEndpoint != null && configManager.isProxyIpAlways()) {
-            connectOutbound(wsChannel, proxyEndpoint.host, proxyEndpoint.port, null);
+            // Try ProxyIP first, automatically falling back to direct target if ProxyIP fails
+            connectOutbound(wsChannel, proxyEndpoint.host, proxyEndpoint.port, directEndpoint);
         } else {
+            // Default fallback mode: try direct target first, retry via ProxyIP on connect failure
             connectOutbound(wsChannel, targetHost, targetPort, proxyEndpoint);
         }
     }
 
-    private void connectOutbound(final Channel wsChannel, final String connectHost, final int connectPort, final ProxyEndpoint fallbackProxy) {
+    private void connectOutbound(final Channel wsChannel, final String connectHost, final int connectPort, final ProxyEndpoint fallbackEndpoint) {
         Bootstrap bootstrap = new Bootstrap();
         bootstrap.group(wsChannel.eventLoop())
                 .channel(NioSocketChannel.class)
@@ -224,8 +231,8 @@ public class VlessWebSocketHandler extends SimpleChannelInboundHandler<BinaryWeb
                     if (future.channel() != null) {
                         future.channel().close();
                     }
-                    if (fallbackProxy != null && wsChannel.isActive()) {
-                        connectOutbound(wsChannel, fallbackProxy.host, fallbackProxy.port, null);
+                    if (fallbackEndpoint != null && wsChannel.isActive()) {
+                        connectOutbound(wsChannel, fallbackEndpoint.host, fallbackEndpoint.port, null);
                         return;
                     }
                     connecting = false;

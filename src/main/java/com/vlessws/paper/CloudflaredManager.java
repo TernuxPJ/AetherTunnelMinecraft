@@ -21,6 +21,7 @@ public class CloudflaredManager {
     private final VlessWsPlugin plugin;
 
     private volatile Process process;
+    private volatile Thread runnerThread;
     private volatile String tunnelUrl = "";
     private volatile String tunnelHost = "";
     private volatile String statusMessage = "Idle";
@@ -30,7 +31,7 @@ public class CloudflaredManager {
         this.plugin = plugin;
     }
 
-    public void startAsync(final int localPort) {
+    public synchronized void startAsync(final int localPort) {
         stop();
         stopping = false;
         statusMessage = "Starting cloudflared...";
@@ -38,10 +39,11 @@ public class CloudflaredManager {
         Thread launcher = new Thread(new Runnable() {
             @Override
             public void run() {
-                runTunnel(localPort);
+                runTunnelLoop(localPort);
             }
         }, "VlessWS-Cloudflared");
         launcher.setDaemon(true);
+        this.runnerThread = launcher;
         launcher.start();
     }
 
@@ -58,69 +60,124 @@ public class CloudflaredManager {
             } catch (Exception ignored) {
             }
         }
+        Thread t = this.runnerThread;
+        this.runnerThread = null;
+        if (t != null && t != Thread.currentThread()) {
+            t.interrupt();
+        }
         this.tunnelUrl = "";
         this.tunnelHost = "";
         this.statusMessage = "Stopped";
     }
 
-    private void runTunnel(int localPort) {
-        try {
-            String binaryPath = resolveOrDownloadBinary();
-            if (stopping) {
-                return;
-            }
-            if (binaryPath == null) {
-                statusMessage = "Failed to locate or download cloudflared binary";
-                plugin.getLogger().warning("[TryCloudflare] " + statusMessage);
-                return;
-            }
+    private void runTunnelLoop(int localPort) {
+        String binaryPath = resolveOrDownloadBinary();
+        if (stopping) {
+            return;
+        }
+        if (binaryPath == null) {
+            statusMessage = "Failed to locate or download cloudflared binary";
+            plugin.getLogger().warning("[TryCloudflare] " + statusMessage);
+            return;
+        }
 
-            statusMessage = "Connecting to TryCloudflare...";
-            ProcessBuilder pb = new ProcessBuilder(
-                    binaryPath,
-                    "tunnel",
-                    "--no-autoupdate",
-                    "--url",
-                    "http://127.0.0.1:" + localPort
-            );
-            pb.redirectErrorStream(true);
+        long backoffMs = 5000L;
 
-            Process started = pb.start();
-            synchronized (this) {
+        while (!stopping) {
+            long startTime = System.currentTimeMillis();
+            this.tunnelUrl = "";
+            this.tunnelHost = "";
+            this.statusMessage = "Connecting to TryCloudflare (HTTP/2)...";
+
+            Process started = null;
+            try {
+                // Force --protocol http2 (TCP/443) to avoid UDP/QUIC drops on Pterodactyl/shared hosts
+                ProcessBuilder pb = new ProcessBuilder(
+                        binaryPath,
+                        "tunnel",
+                        "--no-autoupdate",
+                        "--protocol", "http2",
+                        "--url", "http://127.0.0.1:" + localPort
+                );
+                pb.redirectErrorStream(true);
+                started = pb.start();
+
+                synchronized (this) {
+                    if (stopping) {
+                        started.destroyForcibly();
+                        return;
+                    }
+                    this.process = started;
+                }
+
+                BufferedReader reader = new BufferedReader(new InputStreamReader(started.getInputStream(), StandardCharsets.UTF_8));
+                String line;
+                String lastError = "";
+                while (!stopping && (line = reader.readLine()) != null) {
+                    Matcher matcher = TUNNEL_URL_PATTERN.matcher(line);
+                    if (matcher.find() && tunnelUrl.isEmpty()) {
+                        String foundUrl = matcher.group();
+                        this.tunnelUrl = foundUrl;
+                        this.tunnelHost = foundUrl.replace("https://", "");
+                        this.statusMessage = "Connected";
+                        String key = plugin.getConfigManager().getUuid().toString();
+                        String panelLink = foundUrl + "/?key=" + key;
+                        plugin.getLogger().info("[TryCloudflare] Web Panel Ready: " + panelLink);
+                        try {
+                            plugin.getConfigManager().writeLatestFile("latest-web.txt", panelLink);
+                        } catch (IOException ignored) {
+                        }
+                    } else if (line.contains("ERR ") || line.contains("failed") || line.contains("error")) {
+                        lastError = line;
+                    }
+                }
+                reader.close();
+                started.waitFor();
+
                 if (stopping) {
-                    started.destroyForcibly();
                     return;
                 }
-                this.process = started;
-            }
 
-            BufferedReader reader = new BufferedReader(new InputStreamReader(started.getInputStream(), StandardCharsets.UTF_8));
-            String line;
-            while (!stopping && (line = reader.readLine()) != null) {
-                Matcher matcher = TUNNEL_URL_PATTERN.matcher(line);
-                if (matcher.find() && tunnelUrl.isEmpty()) {
-                    String foundUrl = matcher.group();
-                    this.tunnelUrl = foundUrl;
-                    this.tunnelHost = foundUrl.replace("https://", "");
-                    this.statusMessage = "Connected";
-                    String key = plugin.getConfigManager().getUuid().toString();
-                    String panelLink = foundUrl + "/?key=" + key;
-                    plugin.getLogger().info("[TryCloudflare] Web Panel Ready: " + panelLink);
+                long uptime = System.currentTimeMillis() - startTime;
+                if (uptime > 30000L) {
+                    backoffMs = 5000L;
+                }
+
+                this.tunnelUrl = "";
+                this.tunnelHost = "";
+                this.statusMessage = "Reconnecting in " + (backoffMs / 1000L) + "s...";
+                if (!lastError.isEmpty()) {
+                    plugin.getLogger().warning("[TryCloudflare] Tunnel disconnected (" + lastError + "). Reconnecting in " + (backoffMs / 1000L) + "s...");
+                } else {
+                    plugin.getLogger().warning("[TryCloudflare] Tunnel exited. Reconnecting in " + (backoffMs / 1000L) + "s...");
+                }
+            } catch (InterruptedException ie) {
+                if (stopping) {
+                    return;
+                }
+            } catch (Exception e) {
+                if (stopping) {
+                    return;
+                }
+                this.statusMessage = "Error: " + e.getMessage() + " (retrying...)";
+                plugin.getLogger().warning("[TryCloudflare] Tunnel error: " + e.getMessage());
+            } finally {
+                if (started != null) {
                     try {
-                        plugin.getConfigManager().writeLatestFile("latest-web.txt", panelLink);
-                    } catch (IOException ignored) {
+                        started.destroyForcibly();
+                    } catch (Exception ignored) {
                     }
                 }
             }
-            reader.close();
-            if (!stopping) {
-                statusMessage = "Tunnel exited";
+
+            try {
+                Thread.sleep(backoffMs);
+            } catch (InterruptedException ie) {
+                if (stopping) {
+                    return;
+                }
             }
-        } catch (Exception e) {
-            if (!stopping) {
-                statusMessage = "Error: " + e.getMessage();
-                plugin.getLogger().warning("[TryCloudflare] Tunnel error: " + e.getMessage());
-            }
+            backoffMs = Math.min(backoffMs * 2L, 30000L);
         }
     }
 

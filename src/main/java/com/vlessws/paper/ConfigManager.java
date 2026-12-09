@@ -227,7 +227,6 @@ public class ConfigManager {
                 }
             }
         } catch (IOException ignored) {
-            // Fall through to secondary service
         } finally {
             if (reader != null) {
                 try {

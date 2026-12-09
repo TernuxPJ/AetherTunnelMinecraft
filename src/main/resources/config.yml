@@ -22,15 +22,15 @@ address: ""
 # Enable embedded Web Panel on "/" and "/panel"
 web-panel: true
 
-# Automatically download/run Cloudflare Quick Tunnel (trycloudflare.com) to host the Web Panel & VLESS WS over HTTPS
+# Automatically download/run Cloudflare Quick Tunnel (trycloudflare.com) over HTTP/2 with auto-reconnect
 trycloudflare: true
 
 # Default outbound ProxyIP (CMLiussss public ProxyIP)
 proxyip: "ProxyIP.CMLiussss.net:443"
 
 # ProxyIP routing mode:
-#   "fallback" - Connect directly to target first; retry via proxyip only if direct connection fails
-#   "always"   - Route all outbound TCP traffic through proxyip whenever proxyip is set
+#   "fallback" (Recommended for CMLiussss) - Connect directly first; retry via proxyip if direct connection fails
+#   "always"   - Try proxyip first (falling back to direct if proxyip rejects/fails)
 proxyip-mode: "fallback"
 
 # Built-in CMLiussss ProxyIP presets selectable from the Web Panel
